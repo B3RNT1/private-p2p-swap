@@ -50,7 +50,7 @@ The full details are in **[SPEC.md](SPEC.md)**.
 
 This repository is dual-licensed under **MIT OR Apache-2.0**, at your option.
 
-The upstream prototype [RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) by FundingKaspa currently has **no LICENSE file**. Until it has an open license, **no code from it is copied or forked here**. This repository contains specification text only.
+The upstream prototype [LiveLaughLove13/RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) by FundingKaspa is now dual-licensed under **MIT OR Apache-2.0** (commit [`6657178`](https://github.com/LiveLaughLove13/RKKasZkasSwap/commit/6657178), Dec 21, 2026), matching this repository. This repository is still specification text only for now and contains no copied upstream code.
 
 ## Security note
 

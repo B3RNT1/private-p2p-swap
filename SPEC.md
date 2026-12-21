@@ -109,7 +109,7 @@ Community member `tamby_` proposed in the Zecnero Discord that a decentralized P
 | Trade type | Coin-to-coin (e.g. KAS↔ZKAS) | Fiat or manual trades (e.g. ZMR, ZEC or ZKAS for fiat or off-chain payment) |
 | Trust model | Trustless: either both legs settle or both refund | Non-custodial, but needs an arbitrator for disputes |
 | Parties | Two peers | Buyer, seller, arbitrator (any 2 of 3 can spend) |
-| Status | Prototype reference exists (unlicensed, unaudited) | Blocked on wallet/SDK FROST support |
+| Status | Prototype reference exists (MIT OR Apache-2.0, unaudited) | Blocked on wallet/SDK FROST support |
 
 ### 4.1 Track 1 — Adaptor-signature atomic swaps (coin-to-coin)
 
@@ -210,7 +210,7 @@ In short: the app can be hardened against quantum attacks on its transport, iden
 
 | Phase | Item | Detail | Notes |
 |---|---|---|---|
-| Phase 0 | License clearance and repo setup | Confirm an MIT or Apache-2.0 license on RKKasZkasSwap (or build a clean-room implementation), set up the public repository, and set up automated CI builds. | **Blocked:** awaiting license on upstream prototype |
+| Phase 0 | License clearance and repo setup | Upstream RKKasZkasSwap is dual-licensed under MIT OR Apache-2.0 (commit `6657178`, Dec 21, 2026). The public repository is set up; automated CI builds remain to be added. | **License clearance done** (`6657178`, Dec 21, 2026). CI still open. |
 | Phase 0 | Safety hardening of the swap CLI | Replace raw private-key CLI inputs with encrypted local key storage, add testnet-only guardrails, and document end-to-end swap and refund failure paths. | Required before any mainnet user testing |
 | Phase 1 | Modular Rust core and wallet wrapper | Separate the KAS↔ZKAS adaptor-signature engine behind a generic `SwapEngine` trait so future chains plug in cleanly, and wrap it with local wallet and watchtower refund monitoring. | One Rust codebase targeting mobile and desktop |
 | Phase 1 | Native app MVP (APK + desktop) | Ship direct downloads for Android (APK), Linux, macOS, and Windows supporting one-to-one KAS↔ZKAS atomic swaps with transparent-to-shielded settlement. | Testnet first, then small-value mainnet beta |
@@ -225,9 +225,9 @@ No dates are committed. Progress depends on licensing, review, and volunteer dev
 
 ### 10.1 Upstream prototype licensing
 
-- `https://github.com/LiveLaughLove13/RKKasZkasSwap` currently has **no LICENSE file** (checked Dec 20, 2026). Without a license, the default is that all rights are reserved by its author.
-- Therefore **no code from RKKasZkasSwap is copied, vendored or forked in this repository**. This repository contains only specification text. It refers to the prototype by name and describes its publicly documented ideas.
-- Before any code reuse, the upstream author needs to add an open-source license (MIT or Apache-2.0 would fit this repository's dual license). The alternative is a clean-room implementation written from a specification without copying upstream code.
+- `https://github.com/LiveLaughLove13/RKKasZkasSwap` is dual-licensed under **MIT OR Apache-2.0** as of Dec 21, 2026 (commit `6657178`, <https://github.com/LiveLaughLove13/RKKasZkasSwap/commit/6657178>), compatible with this repository's dual license.
+- **No code from RKKasZkasSwap is copied, vendored or forked in this repository yet**. This repository contains only specification text. It refers to the prototype by name and describes its publicly documented ideas.
+- The matching dual license clears the earlier reuse blocker. Any later code reuse still has to satisfy the security gates in Section 10.2. The alternative remains a clean-room implementation written from a specification without copying upstream code.
 
 ### 10.2 Security gates
 
@@ -252,9 +252,9 @@ This specification is dual-licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LIC
 - [ ] **PQ choices:** hybrid Ed25519 + ML-DSA vs. SLH-DSA for identity; is sharing ML-DSA keys once per peer a sound approach?
 - [ ] **Arbitrator model for Track 2:** how are arbitrators chosen, and what stops collusion?
 - [ ] **ZKAS scripting:** is shielded-reserve scripting feasible long term, or do batched atomic swaps remain the path?
-- [ ] **Licensing of upstream prototype:** will RKKasZkasSwap receive an open-source license?
+- [x] **Licensing of upstream prototype:** RKKasZkasSwap is dual-licensed under MIT OR Apache-2.0 as of Dec 21, 2026 (commit `6657178`).
 
-From the earlier draft (status as of Dec 17, 2026), still open: upstream license, key safety, watchtower design, P2P order-book transport selection, and the ZKAS scripting check.
+From the earlier draft (status as of Dec 17, 2026), still open: key safety, watchtower design, P2P order-book transport selection, and the ZKAS scripting check.
 
 ## 12. References and acknowledgements
 
