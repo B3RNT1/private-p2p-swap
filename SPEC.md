@@ -116,6 +116,8 @@ Community member `tamby_` proposed in the Zecnero Discord that a decentralized P
 - Starts with **KAS↔ZKAS**: transparent Kaspa swapped into shielded ZKAS.
 - Inspired by FundingKaspa's **RKKasZkasSwap** prototype, which demonstrates a one-to-one, scriptless, cross-curve KAS↔ZKAS atomic swap with no consensus changes on either network. See [Section 10](#10-dependencies-licensing-and-security-gates) for its licensing status.
 - Lives behind the modular `SwapEngine` interface, so BTC, XMR, ZEC, ZMR and other privacy coins can plug in later as separate engine modules.
+- `tamby_` noted that this adaptor-signature construction requires **one leg with script timelocks** (for example Kaspa or Bitcoin). Both ZKAS and ZMR are Orchard-only, so a **direct `ZMR↔ZKAS` swap cannot use this construction**.
+- The direct port `tamby_` outlined is **KAS↔ZMR**: swap `zakura-orchard` for Zecnero's orchard crate and swap the ZKAS gRPC client for `zecnerod`'s RPC, keeping Kaspa as the script-timelock leg. **BTC↔ZMR** and **BTC↔ZKAS** are the next step, using Bitcoin for the timelock. Both reuse the flow in [Section 5](#5-how-kaszkas-swaps-work-track-1).
 - `tamby_` also noted that, longer term, **adaptor signatures on RedPallas** could allow trustless atomic swaps such as ZMR↔XMR or ZMR↔BTC, similar to existing XMR↔BTC swaps. This is described as harder research and is an open question here.
 
 ### 4.2 Track 2 — 2-of-3 FROST shielded escrow (ZIP 312 on RedPallas) for fiat / manual trades
@@ -127,7 +129,9 @@ Community member `tamby_` proposed in the Zecnero Discord that a decentralized P
 - Disputes: if buyer and seller disagree (for example, over whether a fiat payment arrived), the arbitrator co-signs with one of them. The arbitrator selection, reputation and incentives are **not designed yet**.
 - **Arbitrator privacy:** in 2-of-3 FROST shielded escrow, the arbitrator learns trade metadata (and any off-chain/fiat details shared during a dispute).
 
-**Prerequisite (blocking).** As `tamby_` pointed out, nothing can be built on the shielded side until the underlying wallet/SDK exposes **FROST (ZIP 312) spend-authorization** support. According to that discussion, Zecnero's library currently supports only **transparent P2SH multisig**. Track 2 is therefore a design proposal that waits on the wallet/SDK teams' decision; it is not scheduled work.
+**2-of-2 joint notes already work without FROST.** RKKasZkasSwap already spends a joint Orchard note with a 2-of-2 key split (`zakura-reddsa` 2-of-2 `SpendAuth`): each swap party holds one share, and both shares are required to spend. That is the shielded note Track 1 uses. The script-timelock leg and the pre-signed refund in [Section 5](#5-how-kaszkas-swaps-work-track-1) cover a missing counterparty. This 2-of-2 split works without ZIP 312.
+
+**Prerequisite (blocking) for Track 2.** As `tamby_` pointed out, **2-of-3 arbitrated escrow** still requires **FROST (ZIP 312) spend-authorization** support in the wallet/SDK, so an arbitrator can hold a third share and any two of the three parties can spend. According to that discussion, Zecnero's library currently supports only **transparent P2SH multisig**. Track 2 is therefore a design proposal that waits on the wallet/SDK teams' decision; it is not scheduled work.
 
 ## 5. How KAS↔ZKAS swaps work (Track 1)
 
@@ -145,6 +149,8 @@ Based on the one-to-one adaptor-signature flow demonstrated in RKKasZkasSwap. ZK
 | 7 | KAS holder | Extracts the secret and claims ZKAS into a shielded address |
 
 Refunds are **not** executed automatically on-chain. If either side disappears mid-swap, the wallet or a watchtower must **broadcast a pre-signed timelocked refund transaction** after the relevant timeout. On an Orchard-only chain this broadcast is required because there is no script opcode that returns the funds by itself. The KAS leg may still use Kaspa script timelocks; the ZKAS leg cannot.
+
+`tamby_` pointed out what that split implies for other pairs. This construction needs **one leg with script timelocks**. Kaspa provides that leg for KAS↔ZKAS. ZMR, like ZKAS, is Orchard-only, so a **direct `ZMR↔ZKAS` swap cannot use this construction**: neither side can enforce a script timeout. The same flow ports directly to **KAS↔ZMR** by swapping `zakura-orchard` for Zecnero's orchard crate and swapping the ZKAS gRPC client for `zecnerod`'s RPC. **BTC↔ZMR** and **BTC↔ZKAS** follow, with Bitcoin supplying the timelock. See [Section 4.1](#41-track-1--adaptor-signature-atomic-swaps-coin-to-coin).
 
 **Staggered timelocks** (`T_KAS` vs `T_ZKAS`) are required so the two legs expire at different times. Without that stagger, a late claim on one chain can race a refund on the other and enable a double-claim.
 
@@ -231,6 +237,8 @@ No dates are committed. Progress depends on licensing, review, and volunteer dev
 
 ### 10.2 Security gates
 
+On Dec 21, 2026, `LiveLaughLove13/RKKasZkasSwap` landed protocol safety fixes from ZKAS dev Ronnie's review in commit `ebca4bb` (<https://github.com/LiveLaughLove13/RKKasZkasSwap/commit/ebca4bb>): holding Alice's `tx_buy` adaptor until the ZKAS escrow confirms, persisting escrow spend secrets with recovery, paying the real Orchard address, and requiring key-share signatures on both curves against `xG + tH` unspendable-note attacks. The gates below remain requirements.
+
 - **Raw-key prototype gate:** the upstream prototype's mainnet CLI accepts raw private keys and seeds as hex command-line arguments. **No real mainnet keys** should be used with it or with any early build until an audited encrypted local keystore exists and an independent cryptographic review has been done.
 - **Testnet first:** any implementation should be exercised on testnet, including refund and timeout failure paths, before any mainnet use.
 - **Watchtower:** offline mobile users need a defined way to stay protected if a counterparty stalls and a timelock refund must be broadcast.
@@ -246,6 +254,7 @@ This specification is dual-licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LIC
 - [ ] **RedPallas adaptor signatures feasibility:** are adaptor signatures practical on RedPallas for trustless swaps between Orchard-based chains and BTC or XMR? What are the main obstacles?
 - [ ] **Cross-curve adaptor design:** is the KAS (secp256k1 Schnorr) ↔ ZKAS (Orchard) adaptor and DLEQ construction sound as prototyped? What assumptions need checking?
 - [ ] **P2P order book spam/Sybil resistance:** how should a server-less order book resist spam, fake orders and Sybil peers without KYC or fees? Which transport (e.g. `iroh`, libp2p, Nostr relays, Tor-friendly gossip)?
+- [ ] **Price discovery and order-book spoofing:** when a privacy coin has no CEX listing, price discovery comes from live P2P bids/asks anchored to the liquid counterparty leg (e.g. KAS or BTC). How should a zero-fee, no-KYC P2P order book deter fake/spoofed quotes while keeping settled fills private?
 - [ ] **Encrypted-memo offers:** are encrypted memos a practical transport for offers, and what do they leak?
 - [ ] **Watchtower design:** how do mobile users get refunds broadcast if they are offline near a timeout?
 - [ ] **Android keystore/NDK build ergonomics:** which keystore design and PQ libraries build cleanly for Android with `cargo-ndk`, and how should the Android Keystore / StrongBox be used?
