@@ -1,9 +1,9 @@
-# ZKAS Private Swap — White Paper & Architecture Specification (v0.1)
+# Private P2P Swap — White Paper & Architecture Specification (v0.1)
 
 > **Status: v0.1 working specification / architecture draft for open review.**
 > This is not production code. There is no working app, audited swap binary, or security review yet. **Do not use this, or any early build based on it, with mainnet funds.**
 >
-> Drafted by Kas (`@B3RNT1` on GitHub, `@KASB3RNT` on X). Kas is not a developer. He used AI tooling to help organize this architecture and specification so that real Rust and cryptography developers can critique, fork, or build on it in the open.
+> Drafted by B3RNT1 (`@B3RNT1` on GitHub, `@KASB3RNT` on X). B3RNT1 is not a developer. He used AI tooling to help organize this architecture and specification so that real Rust and cryptography developers can critique, fork, or build on it in the open.
 >
 > Draft date: Dec 20, 2026.
 
@@ -125,25 +125,30 @@ Community member `tamby_` proposed in the Zecnero Discord that a decentralized P
 - Funds stay **shielded** on Orchard-based chains (ZEC, ZMR, ZKAS) while in escrow.
 - **Optional encrypted-memo offer transport:** `tamby_` suggested that the order book and offers could travel in encrypted memos, so the whole market could stay inside the chain. This is an idea to evaluate, not a decision. It raises questions about cost, spam, metadata leakage and wallet support.
 - Disputes: if buyer and seller disagree (for example, over whether a fiat payment arrived), the arbitrator co-signs with one of them. The arbitrator selection, reputation and incentives are **not designed yet**.
+- **Arbitrator privacy:** in 2-of-3 FROST shielded escrow, the arbitrator learns trade metadata (and any off-chain/fiat details shared during a dispute).
 
 **Prerequisite (blocking).** As `tamby_` pointed out, nothing can be built on the shielded side until the underlying wallet/SDK exposes **FROST (ZIP 312) spend-authorization** support. According to that discussion, Zecnero's library currently supports only **transparent P2SH multisig**. Track 2 is therefore a design proposal that waits on the wallet/SDK teams' decision; it is not scheduled work.
 
 ## 5. How KAS↔ZKAS swaps work (Track 1)
 
-Based on the one-to-one adaptor-signature and shielded-hop flow demonstrated in RKKasZkasSwap.
+Based on the one-to-one adaptor-signature flow demonstrated in RKKasZkasSwap. ZKAS is an Orchard-only chain: it has **no transparent pool**, and Orchard has **no script-enforced timelock opcodes** such as `OP_CLTV`. A ZKAS lock is therefore a shielded note controlled by the swap protocol, not a script-locked output with an on-chain timeout. Settlement on the ZKAS side is a claim into a shielded address.
 
 | Step | From → To | Action |
 |---|---|---|
 | 1 | ZKAS holder → P2P order book | Posts a fixed-size or limit ZKAS/KAS offer |
 | 2 | KAS holder → P2P order book | Matches the offer and connects peer-to-peer |
 | | | *No custodian, no liquidity pool, no ZKAS smart contracts required* |
-| 3 | KAS holder → ZKAS holder | Exchanges adaptor-signature setup and timelock refund parameters |
-| 4 | ZKAS holder → KAS holder | Locks ZKAS into the swap output with a timeout refund |
+| 3 | KAS holder → ZKAS holder | Exchanges adaptor-signature setup and staggered timelock refund parameters (`T_KAS` vs `T_ZKAS`) |
+| 4 | ZKAS holder → KAS holder | Locks ZKAS in a shielded swap note and pre-signs a timelocked refund transaction for that note |
 | 5 | KAS holder → ZKAS holder | Locks KAS into an adaptor-locked output |
 | 6 | ZKAS holder → KAS holder | Claims KAS, revealing the secret scalar on-chain |
-| 7 | KAS holder | Extracts the secret, claims ZKAS, and executes the shielded hop to a private wallet |
+| 7 | KAS holder | Extracts the secret and claims ZKAS into a shielded address |
 
-If either side disappears mid-swap, timelock refund paths return funds to their original owners automatically. Because swaps settle peer-to-peer, nobody needs to seed or custody a liquidity pool, and the app takes zero fees beyond normal network transaction fees.
+Refunds are **not** executed automatically on-chain. If either side disappears mid-swap, the wallet or a watchtower must **broadcast a pre-signed timelocked refund transaction** after the relevant timeout. On an Orchard-only chain this broadcast is required because there is no script opcode that returns the funds by itself. The KAS leg may still use Kaspa script timelocks; the ZKAS leg cannot.
+
+**Staggered timelocks** (`T_KAS` vs `T_ZKAS`) are required so the two legs expire at different times. Without that stagger, a late claim on one chain can race a refund on the other and enable a double-claim.
+
+Because swaps settle peer-to-peer, nobody needs to seed or custody a liquidity pool, and the app takes zero fees beyond normal network transaction fees.
 
 ## 6. Privacy model and limits
 
@@ -156,7 +161,9 @@ Because the KAS side of a swap settles on a public ledger, an outside observer c
 | Batched settlement | Grouping multiple swaps into shared settlement windows blurs individual input-to-output links. | Research / Phase 2–3 |
 | Shielded pool reserves | Would hide liquidity depth and amounts completely, but likely requires ZKAS scripting support. | Open question for ZKAS devs |
 
-Network-level privacy (for example, hiding IP addresses of peers) is not addressed in this draft and is an open question.
+Network-level privacy (for example, hiding IP addresses of peers) is not addressed in this draft and is an open question. If `iroh` is used for peer transport, it uses public relays by default for NAT traversal, which exposes IP and connection metadata to those relays unless self-hosted relays or Tor/mixnet transport are used.
+
+In Track 2, the 2-of-3 FROST arbitrator learns trade metadata and any off-chain or fiat details shared during a dispute.
 
 ## 7. Distribution and censorship resistance
 
@@ -174,7 +181,7 @@ Every release will publish SHA-256 checksums and reproducible build instructions
 
 ## 8. Post-quantum (PQ) security
 
-Kas asked whether the app itself could be made post-quantum. The honest answer is: **partly, today, and only off-chain**. This section separates what can be built now in the app from what depends on the underlying chains.
+B3RNT1 asked whether the app itself could be made post-quantum. The honest answer is: **partly, today, and only off-chain**. This section separates what can be built now in the app from what depends on the underlying chains.
 
 ### 8.1 App, transport, keystore and distribution layer (achievable today)
 
@@ -182,11 +189,11 @@ These are candidate components, not decisions. All are proposed with Android bui
 
 | Layer | Candidate approach | Notes |
 |---|---|---|
-| Peer transport | `iroh` 1.7.0 with its `tls-ring-ml-kem` feature (hybrid `X25519MLKEM768` key exchange, with ML-KEM implemented in pure Rust), **or** `x25519-dalek` + `libcrux-ml-kem` (ARM64 NEON support) for a custom channel | Protects peer traffic against "harvest now, decrypt later" if the hybrid is used correctly. `iroh` is also a candidate for P2P discovery. |
+| Peer transport | `iroh` hybrid ML-KEM transport (hybrid `X25519MLKEM768` key exchange, with ML-KEM implemented in pure Rust), **or** `x25519-dalek` + `libcrux-ml-kem` (ARM64 NEON support) for a custom channel | Protects peer traffic against "harvest now, decrypt later" if the hybrid is used correctly. `iroh` is also a candidate for P2P discovery. Relay metadata exposure is covered in [Section 6](#6-privacy-model-and-limits). |
 | Peer identity and orders | Hybrid Ed25519 + `ml-dsa` (FIPS 204), or `slh-dsa` (FIPS 205) | A signature should be accepted only if **both** the classical and PQ signatures verify. To limit bandwidth, ML-DSA public keys (large) would be shared once per peer identity rather than attached to every order; orders would carry only signatures and a key reference. |
 | Local encrypted keystore | `argon2` (password-based key derivation) + `chacha20poly1305` or `aes-gcm` with 256-bit keys | Symmetric crypto with 256-bit keys is widely considered to retain a large security margin against Grover's algorithm. Android Keystore integration is an open question. |
-| Release signing | `minisign` 0.11.0 (pure Rust; supports post-quantum SLH-DSA-SHA2-128s signatures in the "Minisign 2" format, plus Ed25519) | Signs APK and desktop releases alongside SHA-256 checksums. Consider publishing both SLH-DSA and Ed25519 signatures for compatibility. |
-| Android builds | `cargo-ndk` 4.1.2 | Builds the Rust core for Android ABIs. |
+| Release signing | `minisign` with SLH-DSA (pure Rust; supports post-quantum SLH-DSA signatures plus Ed25519) | Signs APK and desktop releases alongside SHA-256 checksums. Consider publishing both SLH-DSA and Ed25519 signatures for compatibility. |
+| Android builds | `cargo-ndk` for Android NDK builds | Builds the Rust core for Android ABIs. |
 
 Hybrid key exchange and hybrid signatures protect the **app's communication and releases**. They do **not** make funds on-chain post-quantum.
 
@@ -194,6 +201,7 @@ Hybrid key exchange and hybrid signatures protect the **app's communication and 
 
 - **Kaspa** authorizes spends with Schnorr signatures, which a cryptographically relevant quantum computer could break. Draft **KIP-22** hides public keys behind a hash until the output is spent, which protects idle outputs from key recovery but does not protect a key once it is revealed at spend time. It is not a post-quantum signature scheme.
 - **Orchard / Halo 2 chains (ZKAS, ZEC, ZMR)** use RedPallas signatures and are not post-quantum at the consensus layer today. PQ migration is a roadmap topic for these ecosystems, not something this app can add.
+- If ZKAS ever migrates off RedPallas/Orchard to a hash-only post-quantum scheme (such as its Dec 2026 Obsidian whitepaper preprint, which has no public code yet), both Track 1 (RedPallas adaptor signatures) and Track 2 (ZIP 312 FROST) would require a new `SwapEngine` implementation.
 - **RKKasZkasSwap** includes early PQ-oriented hooks: `pq_hash_commitment` (BLAKE2b-256 secret commitments), a KIP-22 hidden-pubkey envelope, an algorithm-agnostic compiler in `auth_scheme.rs` that models future PQ signature methods (e.g. SLH-DSA, ML-DSA) behind a hash-preimage witness gate, and KIP-22 script envelopes. These are best read as **forward-looking design scaffolding**: they prepare the swap scripts for a future PQ upgrade, but they do not make the current swap post-quantum.
 
 In short: the app can be hardened against quantum attacks on its transport, identity, storage and releases today. On-chain funds remain only as quantum-resistant as the chains they live on.
@@ -251,7 +259,7 @@ From the earlier draft (status as of Dec 17, 2026), still open: upstream license
 ## 12. References and acknowledgements
 
 - RKKasZkasSwap — Rust KAS↔ZKAS atomic swap prototype by FundingKaspa: <https://github.com/LiveLaughLove13/RKKasZkasSwap>
-- ZKAS project: <https://zkas.io>
+- ZKAS project: <https://zkas.info>
 - ZIP 312 — FROST for Spend Authorization Multisignatures (Zcash): <https://zips.z.cash/zip-0312>
 - `iroh`: <https://github.com/n0-computer/iroh>
 - `minisign` (Rust): <https://github.com/jedisct1/rust-minisign>

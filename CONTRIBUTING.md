@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for taking a look. This is a **v0.1 draft specification**, written to be reviewed in the open. The author, Kas (`@B3RNT1`), is not a developer, so expert review matters a lot here.
+Thanks for taking a look. This is a **v0.1 draft specification**, written to be reviewed in the open. The author, B3RNT1 (`@B3RNT1`), is not a developer, so expert review matters a lot here.
 
 ## How to help
 

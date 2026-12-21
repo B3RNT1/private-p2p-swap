@@ -1,4 +1,4 @@
-# ZKAS Private Swap — Specification (v0.1)
+# Private P2P Swap — Specification (v0.1)
 
 > [!IMPORTANT]
 > **Status & Transparency**
@@ -6,7 +6,7 @@
 > - This repository holds a **v0.1 working specification / architecture draft for open review**.
 > - It is **not production code**. There is no working app, no audited swap binary, and no security review yet.
 > - **Do not use this, or any early build based on it, with mainnet funds.**
-> - Drafted by **Kas** (`@B3RNT1` on GitHub, `@KASB3RNT` on X). Kas is **not a developer**. He used AI tooling to help organize the architecture and specification so that real Rust and cryptography developers can **critique, fork, or build on it in the open**.
+> - Drafted by **B3RNT1** (`@B3RNT1` on GitHub, `@KASB3RNT` on X). B3RNT1 is **not a developer**. He used AI tooling to help organize the architecture and specification so that real Rust and cryptography developers can **critique, fork, or build on it in the open**.
 > - Corrections, criticism and alternative designs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What this is
