@@ -17,7 +17,7 @@ Please keep discussion technical and specific. Citing sources (ZIPs, KIPs, paper
 ## Ground rules
 
 - **No real funds.** Nothing here is ready for mainnet use. Please don't test with real keys or funds.
-- **Respect upstream licensing.** [RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) currently has no LICENSE file. Please don't paste or port its code into this repository unless its author adds an open-source license.
+- **Respect upstream licensing.** [LiveLaughLove13/RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) is now dual-licensed under **MIT OR Apache-2.0** (commit [`6657178`](https://github.com/LiveLaughLove13/RKKasZkasSwap/commit/6657178), Dec 21, 2026), compatible with this repository's dual license. Any future reuse of its code still must follow the security gates in [SPEC.md §10.2](SPEC.md#102-security-gates) and the standard license and attribution requirements of MIT and Apache-2.0.
 - **No secrets.** Never post private keys, seeds, or credentials in issues or pull requests.
 - **Fees stay at zero.** The zero-protocol-fee, non-custodial principles are intentional design goals.
 
