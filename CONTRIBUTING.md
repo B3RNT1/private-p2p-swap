@@ -1,0 +1,26 @@
+# Contributing
+
+Thanks for taking a look. This is a **v0.1 draft specification**, written to be reviewed in the open. The author, Kas (`@B3RNT1`), is not a developer, so expert review matters a lot here.
+
+## How to help
+
+- **Open a GitHub Issue** to:
+  - critique assumptions in [SPEC.md](SPEC.md),
+  - flag security or cryptographic flaws,
+  - point out mistakes, unclear wording, or missing constraints,
+  - propose protocol or architecture improvements,
+  - answer any item in the "Open questions for reviewers" section of [SPEC.md](SPEC.md).
+- **Open a Pull Request** to suggest concrete edits to the specification.
+
+Please keep discussion technical and specific. Citing sources (ZIPs, KIPs, papers, library docs) is very helpful.
+
+## Ground rules
+
+- **No real funds.** Nothing here is ready for mainnet use. Please don't test with real keys or funds.
+- **Respect upstream licensing.** [RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) currently has no LICENSE file. Please don't paste or port its code into this repository unless its author adds an open-source license.
+- **No secrets.** Never post private keys, seeds, or credentials in issues or pull requests.
+- **Fees stay at zero.** The zero-protocol-fee, non-custodial principles are intentional design goals.
+
+## License of contributions
+
+Unless you state otherwise, any contribution you intentionally submit for inclusion in this repository shall be dual-licensed under MIT OR Apache-2.0, without any additional terms or conditions.
