@@ -99,6 +99,7 @@ mod tests {
             version: OFFER_VERSION,
             offer_id: "j1".into(),
             network: Network::Simnet,
+            pair: crate::pair::SwapPair::KasZkas,
             maker_side: MakerSide::SellZkas,
             kas_amount_sompi: 10,
             zkas_amount_zats: 5,

@@ -77,6 +77,7 @@ pub fn run_local_demo(kind: DemoKind, workdir: &Path) -> Result<DemoReport> {
         version: OFFER_VERSION,
         offer_id: format!("demo-{}", unix_now()),
         network: Network::LocalSim,
+        pair: zovereign_core::SwapPair::KasZkas,
         maker_side: MakerSide::SellZkas,
         kas_amount_sompi: KAS_AMOUNT,
         zkas_amount_zats: ZKAS_AMOUNT,

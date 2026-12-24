@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Zovereign Swap v0.1 CLI for encrypted keystores, offers, and local 2-peer demos"
+description = "Zovereign Swap v0.1 CLI for encrypted keystores, offers, multi-coin demos, and 2-peer iroh sessions"
 
 [[bin]]
 name = "zovereign"
@@ -14,9 +14,11 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+tokio = { version = "1.48", features = ["rt-multi-thread"] }
 zovereign-core.workspace = true
-zovereign-engine-kas-zkas.workspace = true
+zovereign-engines.workspace = true
 zovereign-keystore.workspace = true
+zovereign-net.workspace = true
 
 [lints]
 workspace = true
