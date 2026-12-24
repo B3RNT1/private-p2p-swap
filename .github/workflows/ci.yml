@@ -41,3 +41,14 @@ jobs:
 
       - name: Run workspace tests
         run: cargo test --workspace
+
+      - name: Run multi-coin and iroh CLI demos
+        run: |
+          cargo run -p zovereign-cli -- demo pairs
+          cargo run -p zovereign-cli -- demo happy --pair kas-zkas
+          cargo run -p zovereign-cli -- demo happy --pair btc-zkas
+          cargo run -p zovereign-cli -- demo refund-maker --pair xmr-zkas
+          cargo run -p zovereign-cli -- demo refund-taker --pair zec-zkas
+          cargo run -p zovereign-cli -- demo happy --pair zmr-zkas
+          cargo run -p zovereign-cli -- demo p2p --pair kas-zkas
+          cargo run -p zovereign-cli -- demo p2p --pair btc-zkas --path abort

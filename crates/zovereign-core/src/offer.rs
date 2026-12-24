@@ -2,7 +2,8 @@ use bech32::{Bech32, Hrp};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, SwapError};
-use crate::network::{validate_address, AddressKind, Network};
+use crate::network::{validate_pair_address, AddressSide, Network};
+use crate::pair::{default_pair, SwapPair};
 
 pub const OFFER_VERSION: u32 = 1;
 pub const OFFER_HRP: &str = "zovoffer";
@@ -11,31 +12,66 @@ pub const OFFER_HRP: &str = "zovoffer";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MakerSide {
-    /// Maker holds shielded ZKAS and wants KAS. Matches the SPEC Track 1 poster.
-    SellZkas,
-    /// Maker holds KAS and wants shielded ZKAS.
-    SellKas,
+    /// Maker holds shielded ZKAS and wants the base asset. Matches the SPEC Track 1 poster.
+    #[serde(alias = "sell_zkas")]
+    SellQuote,
+    /// Maker holds the base asset and wants shielded ZKAS.
+    #[serde(alias = "sell_kas")]
+    SellBase,
 }
 
-/// Serializable KAS↔ZKAS offer blob.
+impl MakerSide {
+    /// Compatibility alias used by the original KAS↔ZKAS demo.
+    #[allow(non_upper_case_globals)]
+    pub const SellZkas: Self = Self::SellQuote;
+    /// Compatibility alias used by the original KAS↔ZKAS demo.
+    #[allow(non_upper_case_globals)]
+    pub const SellKas: Self = Self::SellBase;
+}
+
+/// Serializable swap offer blob.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SwapOffer {
     pub version: u32,
     pub offer_id: String,
+    #[serde(default = "default_pair")]
+    pub pair: SwapPair,
     pub network: Network,
     pub maker_side: MakerSide,
+    #[serde(alias = "kas_amount_sompi", alias = "base_amount")]
     pub kas_amount_sompi: u64,
+    #[serde(alias = "zkas_amount_zats", alias = "quote_amount")]
     pub zkas_amount_zats: u64,
+    #[serde(alias = "maker_kas_address", alias = "maker_base_address")]
     pub maker_kas_address: String,
+    #[serde(alias = "maker_zkas_address", alias = "maker_quote_address")]
     pub maker_zkas_address: String,
-    /// Seconds after KAS lock before the KAS holder may refund.
+    /// Seconds after the base-leg lock before the base holder may refund.
+    #[serde(alias = "t_kas_refund_secs", alias = "t_base_refund_secs")]
     pub t_kas_refund_secs: u64,
-    /// Seconds after ZKAS lock before the ZKAS holder may refund. Must be > `t_kas_refund_secs`.
+    /// Seconds after the ZKAS lock before the ZKAS holder may refund. Must be > `t_kas_refund_secs`.
+    #[serde(alias = "t_zkas_refund_secs", alias = "t_quote_refund_secs")]
     pub t_zkas_refund_secs: u64,
     pub created_unix: u64,
 }
 
 impl SwapOffer {
+    pub fn base_amount(&self) -> u64 {
+        self.kas_amount_sompi
+    }
+
+    pub fn quote_amount(&self) -> u64 {
+        self.zkas_amount_zats
+    }
+
+    pub fn maker_base_address(&self) -> &str {
+        &self.maker_kas_address
+    }
+
+    pub fn maker_quote_address(&self) -> &str {
+        &self.maker_zkas_address
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self.version != OFFER_VERSION {
             return Err(SwapError::InvalidOffer(format!(
@@ -61,8 +97,18 @@ impl SwapOffer {
                 "staggered timelocks require t_zkas_refund_secs > t_kas_refund_secs because ZKAS is locked first".into(),
             ));
         }
-        validate_address(self.network, &self.maker_kas_address, AddressKind::Kas)?;
-        validate_address(self.network, &self.maker_zkas_address, AddressKind::Zkas)?;
+        validate_pair_address(
+            self.pair,
+            self.network,
+            &self.maker_kas_address,
+            AddressSide::Base,
+        )?;
+        validate_pair_address(
+            self.pair,
+            self.network,
+            &self.maker_zkas_address,
+            AddressSide::Quote,
+        )?;
         Ok(())
     }
 
@@ -120,6 +166,7 @@ mod tests {
         SwapOffer {
             version: OFFER_VERSION,
             offer_id: "offer-1".into(),
+            pair: SwapPair::KasZkas,
             network,
             maker_side: MakerSide::SellZkas,
             kas_amount_sompi: 100_000_000,
@@ -149,5 +196,24 @@ mod tests {
             "kaspa:qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkx9awp4e".into();
         let err = offer.validate().unwrap_err();
         assert!(matches!(err, SwapError::MainnetRefused(_)));
+    }
+
+    #[test]
+    fn legacy_offer_without_pair_defaults_to_kas_zkas() {
+        let json = r#"{
+            "version": 1,
+            "offer_id": "legacy",
+            "network": "local_sim",
+            "maker_side": "sell_zkas",
+            "kas_amount_sompi": 1,
+            "zkas_amount_zats": 1,
+            "maker_kas_address": "kaspasim:aa",
+            "maker_zkas_address": "zkassim:bb",
+            "t_kas_refund_secs": 10,
+            "t_zkas_refund_secs": 20,
+            "created_unix": 1
+        }"#;
+        let offer = SwapOffer::from_json(json).unwrap();
+        assert_eq!(offer.pair, SwapPair::KasZkas);
     }
 }

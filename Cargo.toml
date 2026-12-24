@@ -4,6 +4,8 @@ members = [
     "crates/zovereign-core",
     "crates/zovereign-keystore",
     "crates/zovereign-engine-kas-zkas",
+    "crates/zovereign-engines",
+    "crates/zovereign-net",
     "crates/zovereign-cli",
 ]
 
@@ -13,12 +15,14 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Zovereign Swap Contributors"]
 repository = "https://github.com/B3RNT1/private-p2p-swap"
-rust-version = "1.85"
+rust-version = "1.91"
 
 [workspace.dependencies]
 zovereign-core = { path = "crates/zovereign-core" }
 zovereign-keystore = { path = "crates/zovereign-keystore" }
 zovereign-engine-kas-zkas = { path = "crates/zovereign-engine-kas-zkas" }
+zovereign-engines = { path = "crates/zovereign-engines" }
+zovereign-net = { path = "crates/zovereign-net" }
 
 argon2 = "0.5"
 bech32 = "0.11"
