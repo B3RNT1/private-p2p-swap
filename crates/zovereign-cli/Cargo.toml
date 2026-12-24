@@ -1,0 +1,22 @@
+[package]
+name = "zovereign-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Zovereign Swap v0.1 CLI for encrypted keystores, offers, and local 2-peer demos"
+
+[[bin]]
+name = "zovereign"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+zovereign-core.workspace = true
+zovereign-engine-kas-zkas.workspace = true
+zovereign-keystore.workspace = true
+
+[lints]
+workspace = true

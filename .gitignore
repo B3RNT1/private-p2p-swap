@@ -1,0 +1,12 @@
+/target/
+**/*.rs.bk
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local prototype artifacts — never commit keys, journals, or demo wallets
+/data/
+**/*.keystore.json
+**/*.journal.json
+**/*.journal.json.tmp
