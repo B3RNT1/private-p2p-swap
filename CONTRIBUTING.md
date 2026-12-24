@@ -1,10 +1,12 @@
-# Contributing
+# Contributing to Zovereign Swap
 
-Thanks for taking a look. This is a **v0.1 draft specification**, written to be reviewed in the open. The author, B3RNT1 (`@B3RNT1`), is not a developer, so expert review matters a lot here.
+Thanks for taking a look. This is the **v0.1 draft specification** for **Zovereign Swap**, written to be reviewed in the open. The author, B3RNT1 (`@B3RNT1`), is not a developer, so expert review matters a lot here.
+
+The source repository is <https://github.com/B3RNT1/private-p2p-swap>.
 
 ## How to help
 
-- **Open a GitHub Issue** to:
+- **Open a GitHub Issue** at <https://github.com/B3RNT1/private-p2p-swap/issues> to:
   - critique assumptions in [SPEC.md](SPEC.md),
   - flag security or cryptographic flaws,
   - point out mistakes, unclear wording, or missing constraints,

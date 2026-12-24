@@ -1,9 +1,9 @@
-# Private P2P Swap — Specification (v0.1)
+# Zovereign Swap — Specification (v0.1)
 
 > [!IMPORTANT]
 > **Status & Transparency**
 >
-> - This repository holds a **v0.1 working specification / architecture draft for open review**.
+> - This repository holds the **Zovereign Swap v0.1 working specification / architecture draft for open review**.
 > - It is **not production code**. There is no working app, no audited swap binary, and no security review yet.
 > - **Do not use this, or any early build based on it, with mainnet funds.**
 > - Drafted by **B3RNT1** (`@B3RNT1` on GitHub, `@KASB3RNT` on X). B3RNT1 is **not a developer**. He used AI tooling to help organize the architecture and specification so that real Rust and cryptography developers can **critique, fork, or build on it in the open**.
@@ -11,11 +11,11 @@
 
 ## What this is
 
-A design proposal for a **zero-fee, non-custodial, peer-to-peer swap app written in Rust**, aimed at letting people trade privacy coins without relying on centralized, KYC exchanges. The first target pair is **KAS↔ZKAS** (transparent Kaspa swapped into shielded ZKAS).
+**Zovereign Swap** is a design proposal for a **zero-fee, non-custodial, peer-to-peer swap app written in Rust**, aimed at letting people trade privacy coins without relying on centralized, KYC exchanges. The first target pair is **KAS↔ZKAS** (transparent Kaspa swapped into shielded ZKAS).
 
 The design is modular: one app shell and one peer-to-peer order book, with pluggable swap engines so other chains can be added later.
 
-Following community discussion in the Zecnero Discord, the spec describes a **two-track trading model**:
+Following community discussion in the Zecnero Discord, the Zovereign Swap spec describes a **two-track trading model**:
 
 1. **Track 1 — adaptor-signature atomic swaps** for coin-to-coin trades, starting with KAS↔ZKAS.
 2. **Track 2 — optional 2-of-3 FROST shielded escrow (ZIP 312 on RedPallas)** for fiat or manual trades. This track is blocked until a wallet/SDK exposes FROST spend-authorization support.
@@ -45,6 +45,14 @@ The full details are in **[SPEC.md](SPEC.md)**.
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to review, critique, or propose changes |
 | [LICENSE-MIT](LICENSE-MIT) | MIT license |
 | [LICENSE-APACHE](LICENSE-APACHE) | Apache License 2.0 |
+
+## Source repository
+
+Zovereign Swap is currently published at <https://github.com/B3RNT1/private-p2p-swap>.
+
+```
+git clone https://github.com/B3RNT1/private-p2p-swap.git
+```
 
 ## Licensing and upstream code
 
