@@ -1,0 +1,23 @@
+[package]
+name = "zovereign-keystore"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Encrypted local keystore using Argon2id and ChaCha20-Poly1305 with zeroize-on-drop secrets"
+
+[dependencies]
+argon2.workspace = true
+chacha20poly1305.workspace = true
+hex.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
+zovereign-core.workspace = true
+
+[lints]
+workspace = true

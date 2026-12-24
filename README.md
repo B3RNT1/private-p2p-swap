@@ -3,8 +3,8 @@
 > [!IMPORTANT]
 > **Status & Transparency**
 >
-> - This repository holds the **Zovereign Swap v0.1 working specification / architecture draft for open review**.
-> - It is **not production code**. There is no working app, no audited swap binary, and no security review yet.
+> - This repository holds the **Zovereign Swap v0.1 working specification / architecture draft for open review**, plus an **unaudited v0.1 Rust prototype** for local simulation, simnet, and testnet.
+> - It is **not production code**. There is no audited swap binary and no security review yet.
 > - **Do not use this, or any early build based on it, with mainnet funds.**
 > - Drafted by **B3RNT1** (`@B3RNT1` on GitHub, `@KASB3RNT` on X). B3RNT1 is **not a developer**. He used AI tooling to help organize the architecture and specification so that real Rust and cryptography developers can **critique, fork, or build on it in the open**.
 > - Corrections, criticism and alternative designs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -45,6 +45,55 @@ The full details are in **[SPEC.md](SPEC.md)**.
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to review, critique, or propose changes |
 | [LICENSE-MIT](LICENSE-MIT) | MIT license |
 | [LICENSE-APACHE](LICENSE-APACHE) | Apache License 2.0 |
+| `crates/zovereign-core` | Shared `SwapEngine` trait, session state machine, offer format, network guardrails, recovery journal |
+| `crates/zovereign-keystore` | Encrypted local keystore (`argon2` + `chacha20poly1305`, `zeroize` on secrets) |
+| `crates/zovereign-engine-kas-zkas` | Local/simnet KAS↔ZKAS adaptor-signature engine |
+| `crates/zovereign-cli` | CLI for keystores, offers, and 2-peer demos |
+
+## Running the v0.1 prototype
+
+This prototype is **local-simulation / simnet / testnet only**. It refuses mainnet network names and `kaspa:` / `zkas:` address prefixes. It is unaudited. **Never use it with mainnet funds.**
+
+The KAS↔ZKAS engine follows the Track 1 adaptor-signature flow described in [SPEC.md](SPEC.md) and aligned with FundingKaspa's [RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) protocol steps. v0.1 does **not** vendor that workspace: upstream pins Kaspa consensus git crates and Halo 2 proving, which would make a standalone CI build brittle. Live RPC/VM execution is documented as a follow-up in `crates/zovereign-engine-kas-zkas/src/live_boundary.rs`.
+
+Requirements: a current stable Rust toolchain.
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Encrypted keystore (password comes from the environment; raw private keys are not accepted as CLI arguments):
+
+```bash
+export ZOVEREIGN_KEYSTORE_PASSWORD='choose-a-local-demo-password'
+cargo run -p zovereign-cli -- keystore init --path data/wallet.keystore.json --label demo --role maker
+cargo run -p zovereign-cli -- keystore info --path data/wallet.keystore.json
+```
+
+Offers:
+
+```bash
+cargo run -p zovereign-cli -- offer create \
+  --network local_sim \
+  --maker-kas-address kaspasim:aabbccdd \
+  --maker-zkas-address zkassim:11223344 \
+  --out data/offer.json
+cargo run -p zovereign-cli -- offer inspect --input data/offer.json
+```
+
+Local 2-peer demos (no central server):
+
+```bash
+cargo run -p zovereign-cli -- demo happy
+cargo run -p zovereign-cli -- demo refund-maker
+cargo run -p zovereign-cli -- demo refund-taker
+```
+
+- `demo happy` settles a maker↔taker KAS↔ZKAS swap using encrypted keystores and a pre-lock recovery journal.
+- `demo refund-maker` shows the timeout path when the maker stalls after both legs are locked.
+- `demo refund-taker` shows the timeout path when the taker stalls after the ZKAS lock.
 
 ## Source repository
 
@@ -58,8 +107,10 @@ git clone https://github.com/B3RNT1/private-p2p-swap.git
 
 This repository is dual-licensed under **MIT OR Apache-2.0**, at your option.
 
-The upstream prototype [LiveLaughLove13/RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) by FundingKaspa is now dual-licensed under **MIT OR Apache-2.0** (commit [`6657178`](https://github.com/LiveLaughLove13/RKKasZkasSwap/commit/6657178), Dec 21, 2026), matching this repository. This repository is still specification text only for now and contains no copied upstream code.
+The upstream prototype [LiveLaughLove13/RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) by FundingKaspa is dual-licensed under **MIT OR Apache-2.0** (commit [`6657178`](https://github.com/LiveLaughLove13/RKKasZkasSwap/commit/6657178), Dec 21, 2026), matching this repository. The v0.1 engine is an original local/simnet implementation aligned with that prototype's publicly documented protocol. No RKKasZkasSwap crates are vendored here.
 
 ## Security note
 
 The upstream prototype's mainnet CLI takes raw private keys and seeds as command-line arguments. No real mainnet keys should be used with it or with any early build until an audited encrypted local keystore and an independent cryptographic review exist.
+
+This repository's v0.1 prototype stores keys in an encrypted local keystore and refuses mainnet, but it remains unaudited simulation code. **Do not use it with mainnet funds.**
