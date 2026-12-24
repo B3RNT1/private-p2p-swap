@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-pairs"
+description = "Enables the list_pairs command without any pre-configured scope."
+commands.allow = ["list_pairs"]
+
+[[permission]]
+identifier = "deny-list-pairs"
+description = "Denies the list_pairs command without any pre-configured scope."
+commands.deny = ["list_pairs"]

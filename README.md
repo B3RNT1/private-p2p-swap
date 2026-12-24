@@ -51,6 +51,7 @@ The full details are in **[SPEC.md](SPEC.md)**.
 | `crates/zovereign-engines` | Multi-coin adapters for `btc-zkas`, `xmr-zkas`, `zec-zkas`, and `zmr-zkas` |
 | `crates/zovereign-net` | Real 2-peer `iroh` transport with relays disabled for local/CI sessions |
 | `crates/zovereign-cli` | CLI for keystores, offers, multi-coin demos, and 2-peer iroh sessions |
+| `apps/zovereign-app` | Tauri v2 tester app (desktop + Android) wired to the real Rust engines |
 
 ## Running the v0.1 prototype
 
@@ -122,6 +123,61 @@ Live local 2-peer `iroh` session (loopback, no external relay):
 cargo run -p zovereign-cli -- demo p2p --pair kas-zkas
 cargo run -p zovereign-cli -- demo p2p --pair btc-zkas --path abort
 ```
+
+## Running the Tauri tester app
+
+The desktop/Android app is a tester shell around the same unaudited local/simnet engines. It does **not** add live mainnet or RPC execution. The status badge stays **Simnet / Prototype — Mainnet Refused**.
+
+The Tauri crate lives outside the default Cargo workspace so headless `cargo test --workspace` CI does not need WebKit/GTK.
+
+### Desktop (local)
+
+Linux needs the [Tauri v2 system packages](https://v2.tauri.app/start/prerequisites/) (`libwebkit2gtk-4.1-dev` and friends). Then:
+
+```bash
+cd apps/zovereign-app
+npm install
+npm run tauri dev
+```
+
+Release desktop bundle:
+
+```bash
+cd apps/zovereign-app
+npm install
+npm run tauri build
+```
+
+Inside the app, testers can:
+
+- inspect all five pairs from the real `EngineRegistry`
+- run local simnet happy and abort/refund paths
+- run an in-process live 2-peer `iroh` demo (`happy` or `abort`)
+- start a maker listener, copy the `zovticket...`, or scan the locally generated QR code
+- connect as taker from another device on the same reachable LAN (relays stay disabled)
+
+### Android APK (local)
+
+Install the Android SDK, NDK, JDK 17, and Rust Android targets, then:
+
+```bash
+cd apps/zovereign-app
+npm install
+npm run tauri android init
+node scripts/ensure-android-permissions.mjs
+npm run tauri android build -- --apk --debug
+```
+
+The debug APK is written under `apps/zovereign-app/src-tauri/gen/android/app/build/outputs/apk/`. Sideload it for testing only. It is not a Play Store build and it still refuses mainnet.
+
+### Download CI builds
+
+GitHub Actions workflow [`.github/workflows/app-build.yml`](.github/workflows/app-build.yml) runs on pull requests, pushes to `main`, tags, and `workflow_dispatch`. After a run finishes, open the workflow summary and download:
+
+- `zovereign-swap-linux-desktop` — Linux `.deb` / AppImage
+- `zovereign-swap-android-debug-apk` — installable debug `.apk` for sideloading
+
+The default Rust CI job stays headless and does not compile the Tauri crate.
 
 Manual 2-peer commands:
 

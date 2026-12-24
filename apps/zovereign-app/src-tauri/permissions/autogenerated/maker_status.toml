@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-maker-status"
+description = "Enables the maker_status command without any pre-configured scope."
+commands.allow = ["maker_status"]
+
+[[permission]]
+identifier = "deny-maker-status"
+description = "Denies the maker_status command without any pre-configured scope."
+commands.deny = ["maker_status"]

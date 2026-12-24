@@ -8,6 +8,9 @@ members = [
     "crates/zovereign-net",
     "crates/zovereign-cli",
 ]
+# The Tauri GUI crate needs WebKit/GTK (and Android NDK) and is built by
+# `.github/workflows/app-build.yml`, not the headless Rust CI job.
+exclude = ["apps/zovereign-app/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

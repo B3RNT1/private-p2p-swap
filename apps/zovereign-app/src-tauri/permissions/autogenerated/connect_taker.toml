@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-connect-taker"
+description = "Enables the connect_taker command without any pre-configured scope."
+commands.allow = ["connect_taker"]
+
+[[permission]]
+identifier = "deny-connect-taker"
+description = "Denies the connect_taker command without any pre-configured scope."
+commands.deny = ["connect_taker"]

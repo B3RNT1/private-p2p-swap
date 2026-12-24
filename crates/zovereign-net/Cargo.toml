@@ -10,6 +10,7 @@ description = "2-peer iroh transport for Zovereign Swap local/simnet protocol se
 
 [dependencies]
 hex.workspace = true
+if-addrs = "0.13"
 iroh = { version = "1.7", default-features = true }
 serde.workspace = true
 serde_json.workspace = true
