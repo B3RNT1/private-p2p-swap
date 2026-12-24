@@ -1,6 +1,6 @@
-# Private P2P Swap — White Paper & Architecture Specification (v0.1)
+# Zovereign Swap — White Paper & Architecture Specification (v0.1)
 
-> **Status: v0.1 working specification / architecture draft for open review.**
+> **Status: Zovereign Swap v0.1 working specification / architecture draft for open review.**
 > This is not production code. There is no working app, audited swap binary, or security review yet. **Do not use this, or any early build based on it, with mainnet funds.**
 >
 > Drafted by B3RNT1 (`@B3RNT1` on GitHub, `@KASB3RNT` on X). B3RNT1 is not a developer. He used AI tooling to help organize this architecture and specification so that real Rust and cryptography developers can critique, fork, or build on it in the open.
@@ -26,7 +26,7 @@
 
 ## 1. Summary
 
-This document describes a proposed **zero-fee, non-custodial, peer-to-peer swap app**, written in Rust, that lets people trade privacy coins without going through a centralized, KYC exchange. The first target pair is **KAS↔ZKAS**: transparent Kaspa (KAS) swapped into shielded ZKAS.
+This document describes **Zovereign Swap**, a proposed **zero-fee, non-custodial, peer-to-peer swap app**, written in Rust, that lets people trade privacy coins without going through a centralized, KYC exchange. The first target pair is **KAS↔ZKAS**: transparent Kaspa (KAS) swapped into shielded ZKAS.
 
 The design is modular. One cross-platform app shell and one peer-to-peer order book sit on top of pluggable swap engines, so other chains (BTC, XMR, ZEC, ZMR and other privacy coins, and later SOL and ETH) can be added without rewriting the app.
 
@@ -102,7 +102,7 @@ pub trait SwapEngine {
 
 ## 4. Two-track trading model
 
-Community member `tamby_` proposed in the Zecnero Discord that a decentralized P2P market for Orchard-based privacy coins could combine two mechanisms. This spec adopts that idea as two tracks that share the same app shell, order book and keystore.
+Community member `tamby_` proposed in the Zecnero Discord that a decentralized P2P market for Orchard-based privacy coins could combine two mechanisms. The Zovereign Swap spec adopts that idea as two tracks that share the same app shell, order book and keystore.
 
 | | Track 1: Adaptor-signature atomic swaps | Track 2: 2-of-3 FROST shielded escrow |
 |---|---|---|
@@ -246,7 +246,7 @@ On Dec 21, 2026, `LiveLaughLove13/RKKasZkasSwap` landed protocol safety fixes fr
 
 ### 10.3 This repository's license
 
-This specification is dual-licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option.
+This Zovereign Swap specification is dual-licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option. The source repository is <https://github.com/B3RNT1/private-p2p-swap>.
 
 ## 11. Open questions for reviewers
 
