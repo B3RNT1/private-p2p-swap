@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use iroh::Endpoint;
+use serde::Serialize;
 use zovereign_core::{
     MakerSide, Network, Result, SwapEngine, SwapError, SwapOffer, SwapPair, SwapRole, SwapSession,
     OFFER_VERSION,
@@ -13,12 +14,12 @@ use zovereign_core::{
 use zovereign_engines::{demo_password, PairBoard, PairDemoReport, PairEngine, PairLedger};
 use zovereign_keystore::{init_keystore, unlock_keystore, KdfParams, PartySecrets};
 
-use crate::endpoint::{bind_local_endpoint, local_endpoint_addr, TRANSPORT_NOTE};
+use crate::endpoint::{bind_endpoint, endpoint_addr, BindMode, TRANSPORT_NOTE};
 use crate::protocol::{read_message, write_message, SwapMessage, WireLockReceipt, WireSetup, ALPN};
 use crate::ticket::PeerTicket;
 
-const BASE_AMOUNT: u64 = 100_000_000;
-const QUOTE_AMOUNT: u64 = 50_000_000;
+pub const DEFAULT_BASE_AMOUNT: u64 = 100_000_000;
+pub const DEFAULT_QUOTE_AMOUNT: u64 = 50_000_000;
 const T_BASE: u64 = 30;
 const T_QUOTE: u64 = 90;
 
@@ -28,31 +29,162 @@ pub enum P2pDemoKind {
     AbortRefund,
 }
 
+impl P2pDemoKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Happy => "happy",
+            Self::AbortRefund => "abort",
+        }
+    }
+}
+
+/// Simulated swap amounts used by local and P2P sessions.
+#[derive(Clone, Copy, Debug)]
+pub struct SwapAmounts {
+    pub base_amount: u64,
+    pub quote_amount: u64,
+}
+
+impl Default for SwapAmounts {
+    fn default() -> Self {
+        Self {
+            base_amount: DEFAULT_BASE_AMOUNT,
+            quote_amount: DEFAULT_QUOTE_AMOUNT,
+        }
+    }
+}
+
+impl SwapAmounts {
+    pub fn validate(self) -> Result<Self> {
+        if self.base_amount == 0 || self.quote_amount == 0 {
+            return Err(SwapError::Other(
+                "base and quote amounts must be greater than zero".into(),
+            ));
+        }
+        Ok(self)
+    }
+}
+
+/// Progress events emitted by interactive maker/taker/P2P sessions.
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SessionEvent {
+    Listening {
+        ticket: String,
+        pair: String,
+    },
+    Connecting {
+        pair: String,
+    },
+    Step {
+        role: String,
+        step: String,
+        detail: String,
+    },
+}
+
+/// Optional callback used by the GUI to stream session progress.
+#[derive(Clone, Default)]
+pub struct SessionHooks {
+    inner: Option<Arc<dyn Fn(SessionEvent) + Send + Sync>>,
+}
+
+impl SessionHooks {
+    pub fn none() -> Self {
+        Self { inner: None }
+    }
+
+    pub fn new(callback: impl Fn(SessionEvent) + Send + Sync + 'static) -> Self {
+        Self {
+            inner: Some(Arc::new(callback)),
+        }
+    }
+
+    fn emit(&self, event: SessionEvent) {
+        if let Some(callback) = &self.inner {
+            callback(event);
+        }
+    }
+
+    fn step(&self, role: SwapRole, step: &str, detail: impl Into<String>) {
+        self.emit(SessionEvent::Step {
+            role: match role {
+                SwapRole::Maker => "maker".into(),
+                SwapRole::Taker => "taker".into(),
+            },
+            step: step.into(),
+            detail: detail.into(),
+        });
+    }
+}
+
 /// Run a live local 2-peer swap over iroh with relays disabled.
 pub async fn run_p2p_demo(
     pair: SwapPair,
     kind: P2pDemoKind,
     workdir: &Path,
 ) -> Result<PairDemoReport> {
+    run_p2p_demo_with(
+        pair,
+        kind,
+        workdir,
+        SwapAmounts::default(),
+        BindMode::Loopback,
+        SessionHooks::none(),
+    )
+    .await
+}
+
+/// Run a live 2-peer swap with optional amounts, bind mode, and progress hooks.
+pub async fn run_p2p_demo_with(
+    pair: SwapPair,
+    kind: P2pDemoKind,
+    workdir: &Path,
+    amounts: SwapAmounts,
+    bind: BindMode,
+    hooks: SessionHooks,
+) -> Result<PairDemoReport> {
+    let amounts = amounts.validate()?;
     std::fs::create_dir_all(workdir).map_err(|e| SwapError::Other(e.to_string()))?;
     let maker_dir = workdir.join("maker");
     let taker_dir = workdir.join("taker");
     std::fs::create_dir_all(&maker_dir).map_err(|e| SwapError::Other(e.to_string()))?;
     std::fs::create_dir_all(&taker_dir).map_err(|e| SwapError::Other(e.to_string()))?;
 
-    let maker_ep = bind_local_endpoint().await?;
-    let taker_ep = bind_local_endpoint().await?;
+    let maker_ep = bind_endpoint(bind).await?;
+    let taker_ep = bind_endpoint(bind).await?;
     let ticket = PeerTicket {
         pair,
-        endpoint: local_endpoint_addr(&maker_ep),
+        endpoint: endpoint_addr(&maker_ep, bind),
     };
+    hooks.emit(SessionEvent::Listening {
+        ticket: ticket.encode()?,
+        pair: pair.as_str().into(),
+    });
+    hooks.step(
+        SwapRole::Maker,
+        "listening",
+        "maker iroh endpoint bound; taker will dial the ticket",
+    );
 
     let maker_task = {
         let maker_ep = maker_ep.clone();
         let maker_dir = maker_dir.clone();
-        tokio::spawn(async move { run_maker(pair, kind, &maker_dir, maker_ep).await })
+        let hooks = hooks.clone();
+        tokio::spawn(
+            async move { run_maker(pair, kind, amounts, &maker_dir, maker_ep, hooks).await },
+        )
     };
-    let taker_report = run_taker(pair, kind, &taker_dir, taker_ep.clone(), ticket).await?;
+    let taker_report = run_taker(
+        pair,
+        kind,
+        amounts,
+        &taker_dir,
+        taker_ep.clone(),
+        ticket,
+        hooks.clone(),
+    )
+    .await?;
     let maker_report = maker_task
         .await
         .map_err(|e| SwapError::Other(e.to_string()))??;
@@ -76,32 +208,94 @@ pub async fn run_p2p_demo(
 
 /// Listen as maker and print a ticket for the taker.
 pub async fn listen_as_maker(pair: SwapPair, workdir: &Path) -> Result<PairDemoReport> {
-    let endpoint = bind_local_endpoint().await?;
+    listen_as_maker_with(
+        pair,
+        P2pDemoKind::Happy,
+        workdir,
+        SwapAmounts::default(),
+        BindMode::Loopback,
+        SessionHooks::new(|event| {
+            if let SessionEvent::Listening { ticket, pair } = event {
+                println!("{TRANSPORT_NOTE}");
+                println!("pair: {pair}");
+                println!("ticket: {ticket}");
+                println!("waiting for taker...");
+            }
+        }),
+    )
+    .await
+}
+
+/// Listen as maker, emit the ticket immediately, then wait for the taker.
+pub async fn listen_as_maker_with(
+    pair: SwapPair,
+    kind: P2pDemoKind,
+    workdir: &Path,
+    amounts: SwapAmounts,
+    bind: BindMode,
+    hooks: SessionHooks,
+) -> Result<PairDemoReport> {
+    let amounts = amounts.validate()?;
+    let endpoint = bind_endpoint(bind).await?;
     let ticket = PeerTicket {
         pair,
-        endpoint: local_endpoint_addr(&endpoint),
+        endpoint: endpoint_addr(&endpoint, bind),
     };
-    println!("{TRANSPORT_NOTE}");
-    println!("pair: {pair}");
-    println!("ticket: {}", ticket.encode()?);
-    println!("waiting for taker...");
-    let report = run_maker(pair, P2pDemoKind::Happy, workdir, endpoint.clone()).await;
+    hooks.emit(SessionEvent::Listening {
+        ticket: ticket.encode()?,
+        pair: pair.as_str().into(),
+    });
+    hooks.step(
+        SwapRole::Maker,
+        "listening",
+        "waiting for a taker to connect over iroh",
+    );
+    let report = run_maker(pair, kind, amounts, workdir, endpoint.clone(), hooks).await;
     endpoint.close().await;
     report
 }
 
 /// Connect as taker using a maker ticket.
 pub async fn connect_as_taker(ticket: &str, workdir: &Path) -> Result<PairDemoReport> {
+    connect_as_taker_with(
+        ticket,
+        P2pDemoKind::Happy,
+        workdir,
+        SwapAmounts::default(),
+        BindMode::Loopback,
+        SessionHooks::none(),
+    )
+    .await
+}
+
+/// Connect as taker with optional path, amounts, bind mode, and progress hooks.
+pub async fn connect_as_taker_with(
+    ticket: &str,
+    kind: P2pDemoKind,
+    workdir: &Path,
+    amounts: SwapAmounts,
+    bind: BindMode,
+    hooks: SessionHooks,
+) -> Result<PairDemoReport> {
+    let amounts = amounts.validate()?;
     let ticket = PeerTicket::decode(ticket)?;
-    let endpoint = bind_local_endpoint().await?;
-    println!("{TRANSPORT_NOTE}");
-    println!("connecting to maker for pair {}", ticket.pair);
+    let endpoint = bind_endpoint(bind).await?;
+    hooks.emit(SessionEvent::Connecting {
+        pair: ticket.pair.as_str().into(),
+    });
+    hooks.step(
+        SwapRole::Taker,
+        "connecting",
+        format!("dialing maker for pair {}", ticket.pair),
+    );
     let report = run_taker(
         ticket.pair,
-        P2pDemoKind::Happy,
+        kind,
+        amounts,
         workdir,
         endpoint.clone(),
         ticket,
+        hooks,
     )
     .await;
     endpoint.close().await;
@@ -111,10 +305,17 @@ pub async fn connect_as_taker(ticket: &str, workdir: &Path) -> Result<PairDemoRe
 async fn run_maker(
     pair: SwapPair,
     kind: P2pDemoKind,
+    amounts: SwapAmounts,
     workdir: &Path,
     endpoint: Endpoint,
+    hooks: SessionHooks,
 ) -> Result<PairDemoReport> {
-    let mut peer = LocalPeer::bootstrap(pair, SwapRole::Maker, workdir)?;
+    let mut peer = LocalPeer::bootstrap(pair, SwapRole::Maker, workdir, amounts)?;
+    hooks.step(
+        SwapRole::Maker,
+        "keystore_ready",
+        "encrypted maker keystore unlocked; waiting for inbound iroh connection",
+    );
     let incoming = endpoint
         .accept()
         .await
@@ -126,6 +327,11 @@ async fn run_maker(
         .accept_bi()
         .await
         .map_err(|e| SwapError::Other(e.to_string()))?;
+    hooks.step(
+        SwapRole::Maker,
+        "peer_connected",
+        "taker opened a bi-stream",
+    );
 
     let hello = read_message(&mut recv).await?;
     let offer = match hello {
@@ -147,6 +353,11 @@ async fn run_maker(
     };
     offer.validate()?;
     peer.prepare(&offer)?;
+    hooks.step(
+        SwapRole::Maker,
+        "prepared",
+        format!("accepted taker hello for {}", offer.offer_id),
+    );
 
     match read_message(&mut recv).await? {
         SwapMessage::Setup { setup } => {
@@ -166,6 +377,11 @@ async fn run_maker(
     maker_setup.refund_adaptor_json = peer.engine.refund_adaptor_json()?;
     write_message(&mut send, &SwapMessage::Setup { setup: maker_setup }).await?;
     write_message(&mut send, &SwapMessage::HandshakeReady).await?;
+    hooks.step(
+        SwapRole::Maker,
+        "handshake_ready",
+        "exchanged public setup and adaptor commitments",
+    );
     match read_message(&mut recv).await? {
         SwapMessage::JournalPersisted => {}
         other => {
@@ -175,6 +391,11 @@ async fn run_maker(
         }
     }
     peer.persist_journal()?;
+    hooks.step(
+        SwapRole::Maker,
+        "journal_persisted",
+        "pre-lock recovery journal written before any simulated lock",
+    );
 
     let receipt = peer.engine.lock(peer.session.as_mut().unwrap())?;
     let note_hex = peer.engine.quote_note_hex(peer.session.as_ref().unwrap())?;
@@ -186,6 +407,11 @@ async fn run_maker(
         },
     )
     .await?;
+    hooks.step(
+        SwapRole::Maker,
+        "zkas_locked",
+        "maker locked the simulated ZKAS quote leg",
+    );
 
     match kind {
         P2pDemoKind::Happy => {
@@ -212,8 +438,18 @@ async fn run_maker(
                     )))
                 }
             }
+            hooks.step(
+                SwapRole::Maker,
+                "base_locked",
+                format!("observed taker {} lock", pair.base_asset()),
+            );
             peer.engine
                 .verify_counterparty(peer.session.as_ref().unwrap())?;
+            hooks.step(
+                SwapRole::Maker,
+                "counterparty_verified",
+                "verified the taker base lock before claiming",
+            );
             peer.engine.claim(peer.session.as_mut().unwrap())?;
             write_message(
                 &mut send,
@@ -222,6 +458,11 @@ async fn run_maker(
                 },
             )
             .await?;
+            hooks.step(
+                SwapRole::Maker,
+                "base_claimed",
+                format!("maker claimed the {} leg", pair.base_asset()),
+            );
             match read_message(&mut recv).await? {
                 SwapMessage::QuoteClaimed | SwapMessage::Complete => {}
                 other => {
@@ -241,6 +482,7 @@ async fn run_maker(
             }
             finish_stream(&mut send, &conn).await?;
             wait_for_peer_close(&mut recv).await;
+            hooks.step(SwapRole::Maker, "settled", "happy-path settlement complete");
         }
         P2pDemoKind::AbortRefund => {
             match read_message(&mut recv).await? {
@@ -251,6 +493,11 @@ async fn run_maker(
                     )))
                 }
             }
+            hooks.step(
+                SwapRole::Maker,
+                "abort_received",
+                "taker aborted before claiming; advancing simulated time for refund",
+            );
             peer.ledger.advance_time(T_QUOTE);
             peer.engine.refund(peer.session.as_mut().unwrap())?;
             write_message(
@@ -270,6 +517,11 @@ async fn run_maker(
             }
             finish_stream(&mut send, &conn).await?;
             wait_for_peer_close(&mut recv).await;
+            hooks.step(
+                SwapRole::Maker,
+                "refunded",
+                "maker reclaimed the simulated ZKAS lock after abort",
+            );
         }
     }
 
@@ -279,11 +531,18 @@ async fn run_maker(
 async fn run_taker(
     pair: SwapPair,
     kind: P2pDemoKind,
+    amounts: SwapAmounts,
     workdir: &Path,
     endpoint: Endpoint,
     ticket: PeerTicket,
+    hooks: SessionHooks,
 ) -> Result<PairDemoReport> {
-    let mut peer = LocalPeer::bootstrap(pair, SwapRole::Taker, workdir)?;
+    let mut peer = LocalPeer::bootstrap(pair, SwapRole::Taker, workdir, amounts)?;
+    hooks.step(
+        SwapRole::Taker,
+        "keystore_ready",
+        "encrypted taker keystore unlocked",
+    );
     let conn = endpoint
         .connect(ticket.endpoint, ALPN)
         .await
@@ -292,6 +551,11 @@ async fn run_taker(
         .open_bi()
         .await
         .map_err(|e| SwapError::Other(e.to_string()))?;
+    hooks.step(
+        SwapRole::Taker,
+        "peer_connected",
+        "connected to maker over iroh",
+    );
 
     let offer = peer.placeholder_offer()?;
     write_message(
@@ -311,6 +575,7 @@ async fn run_taker(
         },
     )
     .await?;
+    hooks.step(SwapRole::Taker, "prepared", "sent hello and public setup");
 
     match read_message(&mut recv).await? {
         SwapMessage::Setup { setup } => {
@@ -339,6 +604,11 @@ async fn run_taker(
         .finish_handshake(peer.session.as_ref().unwrap())?;
     peer.persist_journal()?;
     write_message(&mut send, &SwapMessage::JournalPersisted).await?;
+    hooks.step(
+        SwapRole::Taker,
+        "journal_persisted",
+        "pre-lock recovery journal written before any simulated lock",
+    );
 
     match read_message(&mut recv).await? {
         SwapMessage::QuoteLocked { receipt, note_hex } => {
@@ -356,6 +626,11 @@ async fn run_taker(
             )))
         }
     }
+    hooks.step(
+        SwapRole::Taker,
+        "zkas_locked",
+        "observed maker ZKAS quote lock",
+    );
 
     match kind {
         P2pDemoKind::Happy => {
@@ -370,6 +645,11 @@ async fn run_taker(
                 },
             )
             .await?;
+            hooks.step(
+                SwapRole::Taker,
+                "base_locked",
+                format!("taker locked the simulated {} leg", pair.base_asset()),
+            );
             match read_message(&mut recv).await? {
                 SwapMessage::BaseClaimed { signature_hex } => {
                     peer.engine.set_claim_sig_hex(&signature_hex)?;
@@ -398,6 +678,11 @@ async fn run_taker(
                     )))
                 }
             }
+            hooks.step(
+                SwapRole::Taker,
+                "base_claimed",
+                "maker claimed the base leg; taker will claim ZKAS",
+            );
             peer.engine.claim(peer.session.as_mut().unwrap())?;
             write_message(&mut send, &SwapMessage::QuoteClaimed).await?;
             match read_message(&mut recv).await? {
@@ -410,6 +695,7 @@ async fn run_taker(
             }
             write_message(&mut send, &SwapMessage::Done).await?;
             wait_for_peer_close(&mut recv).await;
+            hooks.step(SwapRole::Taker, "settled", "happy-path settlement complete");
         }
         P2pDemoKind::AbortRefund => {
             write_message(
@@ -419,6 +705,11 @@ async fn run_taker(
                 },
             )
             .await?;
+            hooks.step(
+                SwapRole::Taker,
+                "aborted",
+                "taker aborted before locking the base leg",
+            );
             match read_message(&mut recv).await? {
                 SwapMessage::Refunded { .. } => {}
                 other => {
@@ -429,6 +720,11 @@ async fn run_taker(
             }
             write_message(&mut send, &SwapMessage::Done).await?;
             wait_for_peer_close(&mut recv).await;
+            hooks.step(
+                SwapRole::Taker,
+                "refunded",
+                "maker refunded ZKAS; taker retains the simulated base funds",
+            );
         }
     }
 
@@ -445,10 +741,16 @@ struct LocalPeer {
     journal: PathBuf,
     counterparty_base: String,
     counterparty_quote: String,
+    amounts: SwapAmounts,
 }
 
 impl LocalPeer {
-    fn bootstrap(pair: SwapPair, role: SwapRole, workdir: &Path) -> Result<Self> {
+    fn bootstrap(
+        pair: SwapPair,
+        role: SwapRole,
+        workdir: &Path,
+        amounts: SwapAmounts,
+    ) -> Result<Self> {
         std::fs::create_dir_all(workdir).map_err(|e| SwapError::Other(e.to_string()))?;
         let ks = workdir.join("wallet.keystore.json");
         let journal = workdir.join("swap.journal.json");
@@ -482,8 +784,8 @@ impl LocalPeer {
             Network::LocalSim,
         )?;
         match role {
-            SwapRole::Maker => ledger.credit_quote(engine.quote_address(), QUOTE_AMOUNT),
-            SwapRole::Taker => ledger.credit_base(engine.base_address(), BASE_AMOUNT),
+            SwapRole::Maker => ledger.credit_quote(engine.quote_address(), amounts.quote_amount),
+            SwapRole::Taker => ledger.credit_base(engine.base_address(), amounts.base_amount),
         }
         Ok(Self {
             pair,
@@ -494,6 +796,7 @@ impl LocalPeer {
             journal,
             counterparty_base: String::new(),
             counterparty_quote: String::new(),
+            amounts,
         })
     }
 
@@ -506,8 +809,8 @@ impl LocalPeer {
             pair: self.pair,
             network: Network::LocalSim,
             maker_side: MakerSide::SellQuote,
-            kas_amount_sompi: BASE_AMOUNT,
-            zkas_amount_zats: QUOTE_AMOUNT,
+            kas_amount_sompi: self.amounts.base_amount,
+            zkas_amount_zats: self.amounts.quote_amount,
             maker_kas_address: if self.role == SwapRole::Maker {
                 self.engine.base_address().to_string()
             } else {

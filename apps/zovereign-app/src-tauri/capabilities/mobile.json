@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "Mobile capability for the Zovereign Swap tester app",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "allow-app-status",
+    "allow-list-pairs",
+    "allow-run-local-demo",
+    "allow-run-p2p-demo",
+    "allow-start-maker-listen",
+    "allow-maker-status",
+    "allow-connect-taker",
+    "allow-cancel-maker"
+  ]
+}

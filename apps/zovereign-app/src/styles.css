@@ -1,0 +1,276 @@
+:root {
+  color-scheme: dark;
+  --bg: #07090d;
+  --bg-elev: #10151d;
+  --line: #243140;
+  --text: #e7f6ee;
+  --muted: #8aa396;
+  --accent: #50ffc4;
+  --accent-2: #78dcff;
+  --danger: #ff7a7a;
+  --warn: #ffd36a;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at top, rgba(80, 255, 196, 0.08), transparent 32%),
+    var(--bg);
+  color: var(--text);
+}
+
+body {
+  min-height: 100dvh;
+}
+
+.shell {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  overflow-x: hidden;
+}
+
+.hero h1 {
+  margin: 4px 0 10px;
+  font-size: 2rem;
+  letter-spacing: 0.04em;
+}
+
+.eyebrow,
+.muted,
+.lede {
+  color: var(--muted);
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.72rem;
+}
+
+.badge {
+  display: inline-block;
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.preview-guard,
+.banner,
+.card,
+.ticket-box {
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  border-radius: 16px;
+}
+
+.preview-guard,
+.banner {
+  padding: 10px 12px;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.tabs button,
+.actions button,
+.ticket-box button,
+.path-picker button,
+.card > button {
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  border-radius: 12px;
+  padding: 12px 10px;
+  font-weight: 700;
+}
+
+.tabs button.active,
+.actions button,
+.path-picker button.active,
+.card > button,
+.ticket-box button {
+  background: var(--accent);
+  color: #04110c;
+}
+
+button:disabled {
+  opacity: 0.45;
+}
+
+button.ghost,
+.tabs button,
+.path-picker button.ghost {
+  background: transparent;
+  color: var(--accent);
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.card {
+  padding: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+
+.chip {
+  border: 1px solid var(--accent-2);
+  color: var(--accent-2);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #0b1016;
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+}
+
+.actions,
+.path-picker,
+.amounts,
+.balances {
+  display: grid;
+  gap: 8px;
+}
+
+.actions,
+.path-picker,
+.amounts {
+  grid-template-columns: 1fr 1fr;
+}
+
+.ticket {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.75rem;
+}
+
+.ticket-box {
+  margin-top: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.qr-wrap {
+  display: grid;
+  place-items: center;
+  background: #d7ffe9;
+  border-radius: 12px;
+  padding: 8px;
+}
+
+.qr-wrap svg {
+  width: min(100%, 220px);
+  height: auto;
+}
+
+.timeline {
+  padding-left: 18px;
+}
+
+.timeline.compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline.compact li {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 0.78rem;
+}
+
+.balance {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+}
+
+.balance strong {
+  text-align: right;
+}
+
+.error {
+  color: var(--danger);
+}
+
+pre {
+  overflow: auto;
+  max-width: 100%;
+  max-height: 280px;
+  background: #070b10;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+details {
+  margin-top: 10px;
+  min-width: 0;
+}
+
+@media (min-width: 720px) {
+  .shell {
+    width: min(100%, 720px);
+  }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-start-maker-listen"
+description = "Enables the start_maker_listen command without any pre-configured scope."
+commands.allow = ["start_maker_listen"]
+
+[[permission]]
+identifier = "deny-start-maker-listen"
+description = "Denies the start_maker_listen command without any pre-configured scope."
+commands.deny = ["start_maker_listen"]

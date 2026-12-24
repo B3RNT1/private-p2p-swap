@@ -10,3 +10,9 @@
 **/*.keystore.json
 **/*.journal.json
 **/*.journal.json.tmp
+
+# Tauri / frontend build artifacts
+**/node_modules/
+**/dist/
+apps/zovereign-app/src-tauri/target/
+apps/zovereign-app/src-tauri/gen/
