@@ -1,4 +1,4 @@
-//! Pluggable `SwapEngine` registry for the five prototype pairs.
+//! Pluggable `SwapEngine` registry for the six prototype pairs.
 
 use zovereign_core::{PairInfo, Result, SwapError, SwapPair};
 

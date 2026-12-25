@@ -16,8 +16,12 @@ import {
   defaultReceiveAmount,
   defaultSendAmount,
   formatAmount,
+  formatRateChip,
+  quoteFromRate,
+  rateFromAmounts,
   toBaseUnits,
 } from "./amounts";
+import { loadSavedRates, rateFor, saveRate } from "./rates";
 import { QrTicket } from "./QrTicket";
 import type {
   AppStatus,
@@ -33,7 +37,7 @@ type P2pMode = "create" | "join";
 type RunMode = "p2p" | "local";
 type ResultSide = "got-zkas" | "got-base";
 
-const FALLBACK_COINS = ["KAS", "BTC", "XMR", "ZEC", "ZMR"] as const;
+const FALLBACK_COINS = ["KAS", "BTC", "XMR", "ZEC", "ZMR", "USDT"] as const;
 
 export default function App() {
   const native = isTauriRuntime();
@@ -56,6 +60,9 @@ export default function App() {
   const [showTestNote, setShowTestNote] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
+  const [rates, setRates] = useState<Record<string, number>>(() => loadSavedRates());
+  const [editingRate, setEditingRate] = useState(false);
+  const [rateDraft, setRateDraft] = useState("");
 
   const selected = useMemo(
     () => pairs.find((item) => item.id === pair) ?? pairs[0],
@@ -65,6 +72,7 @@ export default function App() {
   const coins = pairs.length > 0 ? pairs.map((item) => item.base_asset) : [...FALLBACK_COINS];
   const lastReport = report ?? maker?.report ?? null;
   const waitingForPeer = Boolean(maker?.active && maker.ticket && !maker.report);
+  const currentRate = rateFor(pair, rates);
 
   useEffect(() => {
     void (async () => {
@@ -72,7 +80,12 @@ export default function App() {
         const [nextStatus, nextPairs] = await Promise.all([getAppStatus(), listPairs()]);
         setStatus(nextStatus);
         setPairs(nextPairs);
-        if (nextPairs[0]) setPair(nextPairs[0].id);
+        if (nextPairs[0]) {
+          const first = nextPairs[0];
+          setPair(first.id);
+          const quoted = quoteFromRate(defaultSendAmount(), rateFor(first.id, loadSavedRates()));
+          if (quoted) setReceiveAmount(quoted);
+        }
       } catch (err) {
         setError(friendlyError(err));
       }
@@ -123,9 +136,45 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [maker?.active]);
 
+  function applyRate(nextPair: string, nextSend: string, nextRates = rates) {
+    const quoted = quoteFromRate(nextSend, rateFor(nextPair, nextRates));
+    if (quoted) setReceiveAmount(quoted);
+  }
+
+  function rememberRate(nextPair: string, send: string, receive: string) {
+    const nextRate = rateFromAmounts(send, receive);
+    if (nextRate === null) return;
+    setRates(saveRate(nextPair, nextRate));
+  }
+
   function selectCoin(asset: string) {
     const next = pairs.find((item) => item.base_asset === asset);
-    if (next) setPair(next.id);
+    if (!next) return;
+    setPair(next.id);
+    setEditingRate(false);
+    applyRate(next.id, sendAmount);
+  }
+
+  function onSendAmount(value: string) {
+    setSendAmount(value);
+    applyRate(pair, value);
+  }
+
+  function onReceiveAmount(value: string) {
+    setReceiveAmount(value);
+    rememberRate(pair, sendAmount, value);
+  }
+
+  function commitRateDraft() {
+    const nextRate = Number(rateDraft);
+    if (!Number.isFinite(nextRate) || nextRate <= 0) {
+      setEditingRate(false);
+      return;
+    }
+    const nextRates = saveRate(pair, nextRate);
+    setRates(nextRates);
+    applyRate(pair, sendAmount, nextRates);
+    setEditingRate(false);
   }
 
   function parsedAmounts(): { base: number; quote: number } | null {
@@ -178,6 +227,7 @@ export default function App() {
         runMode === "local"
           ? await runLocalDemo(pair, path)
           : await runP2pDemo(pair, path, amounts.base, amounts.quote);
+      rememberRate(pair, sendAmount, receiveAmount);
       setReport(next);
       setProgress(resultTitle(next));
     });
@@ -194,6 +244,7 @@ export default function App() {
       setShowDetails(false);
       setResultSide("got-base");
       setProgress("Waiting for other person…");
+      rememberRate(pair, sendAmount, receiveAmount);
       setMaker(await startMakerListen(pair, path, amounts.base, amounts.quote));
     });
   }
@@ -260,7 +311,19 @@ export default function App() {
               selected={sendAsset}
               onSelect={selectCoin}
               amount={sendAmount}
-              onAmount={setSendAmount}
+              onAmount={onSendAmount}
+            />
+            <RateChip
+              baseAsset={sendAsset}
+              rate={currentRate}
+              editing={editingRate}
+              draft={rateDraft}
+              onDraft={setRateDraft}
+              onEdit={() => {
+                setRateDraft(String(currentRate));
+                setEditingRate(true);
+              }}
+              onCommit={commitRateDraft}
             />
             <div className="swap-arrow" aria-hidden="true">
               ↓
@@ -270,7 +333,7 @@ export default function App() {
               coins={["ZKAS"]}
               selected="ZKAS"
               amount={receiveAmount}
-              onAmount={setReceiveAmount}
+              onAmount={onReceiveAmount}
             />
             <button
               className="primary"
@@ -322,7 +385,19 @@ export default function App() {
                 selected={sendAsset}
                 onSelect={selectCoin}
                 amount={sendAmount}
-                onAmount={setSendAmount}
+                onAmount={onSendAmount}
+              />
+              <RateChip
+                baseAsset={sendAsset}
+                rate={currentRate}
+                editing={editingRate}
+                draft={rateDraft}
+                onDraft={setRateDraft}
+                onEdit={() => {
+                  setRateDraft(String(currentRate));
+                  setEditingRate(true);
+                }}
+                onCommit={commitRateDraft}
               />
               <div className="swap-arrow" aria-hidden="true">
                 ↓
@@ -332,7 +407,7 @@ export default function App() {
                 coins={["ZKAS"]}
                 selected="ZKAS"
                 amount={receiveAmount}
-                onAmount={setReceiveAmount}
+                onAmount={onReceiveAmount}
               />
               <p className="hint">Both phones need the same Wi-Fi.</p>
               <div className="row-actions">
@@ -522,6 +597,48 @@ export default function App() {
           More
         </button>
       </nav>
+    </div>
+  );
+}
+
+function RateChip({
+  baseAsset,
+  rate,
+  editing,
+  draft,
+  onDraft,
+  onEdit,
+  onCommit,
+}: {
+  baseAsset: string;
+  rate: number;
+  editing: boolean;
+  draft: string;
+  onDraft: (value: string) => void;
+  onEdit: () => void;
+  onCommit: () => void;
+}) {
+  return (
+    <div className="rate-row">
+      <span>Saved rate</span>
+      {editing ? (
+        <input
+          className="rate-input"
+          inputMode="decimal"
+          value={draft}
+          onChange={(event) => onDraft(event.target.value)}
+          onBlur={onCommit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") onCommit();
+          }}
+          aria-label={`Saved rate for ${baseAsset}`}
+          autoFocus
+        />
+      ) : (
+        <button className="rate-chip" type="button" onClick={onEdit}>
+          {formatRateChip(baseAsset, rate)}
+        </button>
+      )}
     </div>
   );
 }

@@ -50,5 +50,7 @@ jobs:
           cargo run -p zovereign-cli -- demo refund-maker --pair xmr-zkas
           cargo run -p zovereign-cli -- demo refund-taker --pair zec-zkas
           cargo run -p zovereign-cli -- demo happy --pair zmr-zkas
+          cargo run -p zovereign-cli -- demo happy --pair usdt-zkas
           cargo run -p zovereign-cli -- demo p2p --pair kas-zkas
           cargo run -p zovereign-cli -- demo p2p --pair btc-zkas --path abort
+          cargo run -p zovereign-cli -- demo p2p --pair usdt-zkas

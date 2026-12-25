@@ -18,12 +18,19 @@ fn temp_dir(label: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn registry_lists_five_pairs() {
+fn registry_lists_six_pairs() {
     let registry = EngineRegistry::new();
     let ids: Vec<_> = registry.pairs().into_iter().map(|p| p.id).collect();
     assert_eq!(
         ids,
-        vec!["kas-zkas", "btc-zkas", "xmr-zkas", "zec-zkas", "zmr-zkas"]
+        vec![
+            "kas-zkas",
+            "btc-zkas",
+            "xmr-zkas",
+            "zec-zkas",
+            "zmr-zkas",
+            "usdt-zkas"
+        ]
     );
 }
 

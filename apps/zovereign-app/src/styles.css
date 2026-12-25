@@ -10,7 +10,7 @@
   --accent-2: #78dcff;
   --danger: #ff7a7a;
   --warn: #ffd36a;
-  --nav-h: 72px;
+  --nav-h: 84px;
   font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
 }
 
@@ -25,6 +25,7 @@ body,
   min-height: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  overflow-y: auto;
   background:
     radial-gradient(circle at top, rgba(80, 255, 196, 0.08), transparent 32%),
     var(--bg);
@@ -45,7 +46,7 @@ textarea {
   width: 100%;
   max-width: 430px;
   margin: 0 auto;
-  padding: 16px 16px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom));
+  padding: 16px 16px calc(var(--nav-h) + 48px + env(safe-area-inset-bottom));
   overflow-x: hidden;
 }
 
@@ -67,7 +68,7 @@ textarea {
 
 .topbar h1 {
   margin: 2px 0 0;
-  font-size: 1.8rem;
+  font-size: 1.65rem;
   letter-spacing: 0.02em;
 }
 
@@ -130,14 +131,14 @@ textarea {
 .swap-card,
 .card,
 .result-card {
-  padding: 16px;
+  padding: 14px;
 }
 
 .amount-box {
   background: var(--bg-soft);
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 12px;
+  padding: 10px;
 }
 
 .amount-head {
@@ -152,20 +153,46 @@ textarea {
 
 .coin-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .coin {
-  flex: 1 1 0;
+  flex: 1 1 calc(33.333% - 6px);
   border: 1px solid var(--line);
   background: transparent;
   color: var(--text);
   border-radius: 999px;
-  min-height: 40px;
-  padding: 8px 4px;
+  min-height: 36px;
+  padding: 6px 4px;
   font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.rate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--muted);
   font-size: 0.86rem;
+}
+
+.rate-chip,
+.rate-input {
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  color: var(--accent);
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 8px 12px;
+  font-weight: 700;
+}
+
+.rate-input {
+  width: 120px;
+  color: var(--text);
 }
 
 .coin.active,
@@ -183,13 +210,13 @@ textarea {
 
 .amount-input {
   width: 100%;
-  margin-top: 10px;
+  margin-top: 6px;
   border: 0;
   background: transparent;
   color: var(--text);
-  font-size: 2rem;
+  font-size: 1.7rem;
   font-weight: 700;
-  padding: 4px 0;
+  padding: 2px 0;
   outline: none;
 }
 
@@ -197,7 +224,7 @@ textarea {
   text-align: center;
   color: var(--accent);
   font-size: 1.4rem;
-  padding: 8px 0;
+  padding: 4px 0;
 }
 
 .primary,
@@ -206,8 +233,8 @@ textarea {
 .bottom-nav button,
 .row-actions button {
   border-radius: 14px;
-  min-height: 52px;
-  padding: 12px 14px;
+  min-height: 48px;
+  padding: 10px 14px;
   font-weight: 700;
 }
 
@@ -231,7 +258,7 @@ textarea {
 
 .swap-card > .primary,
 .row-actions {
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .row-actions {
@@ -444,7 +471,7 @@ details {
   gap: 8px;
   width: min(100%, 430px);
   margin: 0 auto;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
   background: rgba(7, 9, 13, 0.94);
   border-top: 1px solid var(--line);
 }

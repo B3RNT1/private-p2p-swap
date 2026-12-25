@@ -48,14 +48,14 @@ The full details are in **[SPEC.md](SPEC.md)**.
 | `crates/zovereign-core` | Shared `SwapEngine` trait, `SwapPair` registry metadata, session state machine, offer format, network guardrails, recovery journal |
 | `crates/zovereign-keystore` | Encrypted local keystore (`argon2` + `chacha20poly1305`, `zeroize` on secrets) |
 | `crates/zovereign-engine-kas-zkas` | Local/simnet KAS↔ZKAS adaptor-signature engine |
-| `crates/zovereign-engines` | Multi-coin adapters for `btc-zkas`, `xmr-zkas`, `zec-zkas`, and `zmr-zkas` |
+| `crates/zovereign-engines` | Multi-coin adapters for `btc-zkas`, `xmr-zkas`, `zec-zkas`, `zmr-zkas`, and `usdt-zkas` |
 | `crates/zovereign-net` | Real 2-peer `iroh` transport with relays disabled for local/CI sessions |
 | `crates/zovereign-cli` | CLI for keystores, offers, multi-coin demos, and 2-peer iroh sessions |
 | `apps/zovereign-app` | Tauri v2 tester app (desktop + Android) wired to the real Rust engines |
 
 ## Running the v0.1 prototype
 
-This prototype is **local-simulation / simnet / testnet only**. It refuses mainnet network names and mainnet address prefixes for every supported pair (`kaspa:` / `zkas:`, Bitcoin `bc1` / `1` / `3`, Monero `4` / `8`, Zcash `u1` / `zs1` / `t1`, Zecnero `nu1` / `N1` / `N3`). It is unaudited. **Never use it with mainnet funds.**
+This prototype is **local-simulation / simnet / testnet only**. It refuses mainnet network names and mainnet address prefixes for every supported pair (`kaspa:` / `zkas:`, Bitcoin `bc1` / `1` / `3`, Monero `4` / `8`, Zcash `u1` / `zs1` / `t1`, Zecnero `nu1` / `N1` / `N3`, USDT `usdt:` / bare Ethereum `0x` / Tron `T…`). It is unaudited. **Never use it with mainnet funds.**
 
 The KAS↔ZKAS engine follows the Track 1 adaptor-signature flow described in [SPEC.md](SPEC.md) and aligned with FundingKaspa's [RKKasZkasSwap](https://github.com/LiveLaughLove13/RKKasZkasSwap) protocol steps. v0.1 does **not** vendor that workspace: upstream pins Kaspa consensus git crates and Halo 2 proving, which would make a standalone CI build brittle. Live RPC/VM execution is documented as a follow-up in `crates/zovereign-engine-kas-zkas/src/live_boundary.rs`.
 
@@ -64,6 +64,7 @@ The additional pairs are honest local/simnet protocol simulations behind the sam
 - `xmr-zkas`: Ed25519 cross-curve adaptor simulation; live Monero RPC is not wired.
 - `zec-zkas`: transparent-leg adaptor simulation plus a ZKAS note; live Zcash RPC is not wired.
 - `zmr-zkas`: coordinated Orchard 2-of-2 simulation. [SPEC.md](SPEC.md) notes that a direct ZMR↔ZKAS swap cannot use script timelocks; this adapter does not claim live trustless settlement.
+- `usdt-zkas`: adaptor-compatible ERC-20 HTLC simulation plus a ZKAS note; live Ethereum/Sepolia RPC and ERC-20 HTLC contract deployment are not wired.
 
 Peer transport uses `iroh` 1.7 with the default hybrid `X25519MLKEM768` TLS key exchange. Local demos and CI disable relays and dial `127.0.0.1` directly.
 
@@ -110,18 +111,20 @@ cargo run -p zovereign-cli -- demo happy --pair btc-zkas
 cargo run -p zovereign-cli -- demo refund-maker --pair xmr-zkas
 cargo run -p zovereign-cli -- demo refund-taker --pair zec-zkas
 cargo run -p zovereign-cli -- demo happy --pair zmr-zkas
+cargo run -p zovereign-cli -- demo happy --pair usdt-zkas
 ```
 
 - `demo happy` settles a maker↔taker swap using encrypted keystores and a pre-lock recovery journal.
 - `demo refund-maker` shows the timeout path when the maker stalls after both legs are locked.
 - `demo refund-taker` shows the timeout path when the taker stalls after the ZKAS lock.
-- `--pair` defaults to `kas-zkas` and also accepts `btc-zkas`, `xmr-zkas`, `zec-zkas`, and `zmr-zkas`.
+- `--pair` defaults to `kas-zkas` and also accepts `btc-zkas`, `xmr-zkas`, `zec-zkas`, `zmr-zkas`, and `usdt-zkas`.
 
 Live local 2-peer `iroh` session (loopback, no external relay):
 
 ```bash
 cargo run -p zovereign-cli -- demo p2p --pair kas-zkas
 cargo run -p zovereign-cli -- demo p2p --pair btc-zkas --path abort
+cargo run -p zovereign-cli -- demo p2p --pair usdt-zkas
 ```
 
 ## Running the Tauri tester app
@@ -150,7 +153,7 @@ npm run tauri build
 
 Inside the app, everyday testers see three simple screens:
 
-- **Swap** — pick a coin, enter amounts, tap **Swap Now**
+- **Swap** — pick a coin, enter amounts, tap **Swap Now**. Each pair remembers a local **Saved rate** (not a live price feed).
 - **P2P** — **Create Offer** (QR + Copy Code) or **Join Offer**
 - **More** — supported pairs, local practice vs two-device testing, cancel/refund, and the raw journal
 

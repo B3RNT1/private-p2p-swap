@@ -90,6 +90,19 @@ const PREVIEW_PAIRS: PairInfo[] = [
     live_boundary:
       "zecnerod RPC and live RedPallas adaptor research are not wired; this is not a trustless mainnet construction",
   },
+  {
+    id: "usdt-zkas",
+    pair: "usdt-zkas",
+    base_asset: "USDT",
+    quote_asset: "ZKAS",
+    construction: "adaptor-compatible ERC-20 HTLC simulation + Pallas 2-of-2 ZKAS note",
+    network_guardrails:
+      "accept usdtsim:/sepolia:/erc20test:/usdttest:; reject usdt:/eth:/ethereum: and mainnet Ethereum/Tron/Omni USDT prefixes",
+    status:
+      "local/simnet protocol simulation; live RPC/node integration is a documented boundary",
+    live_boundary:
+      "live Ethereum/Sepolia RPC and ERC-20 HTLC contract deployment are not wired in this prototype",
+  },
 ];
 
 function previewOnly(): never {

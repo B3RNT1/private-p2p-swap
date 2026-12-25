@@ -4,6 +4,7 @@ const DECIMALS: Record<string, number> = {
   XMR: 12,
   ZEC: 8,
   ZMR: 8,
+  USDT: 6,
   ZKAS: 8,
 };
 
@@ -47,4 +48,39 @@ export function fromBaseUnits(amount: number, asset: string): string {
 
 export function formatAmount(amount: number, asset: string): string {
   return `${fromBaseUnits(amount, asset)} ${asset}`;
+}
+
+export function parseDisplayAmount(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
+  const amount = Number(trimmed);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return amount;
+}
+
+export function formatDisplayAmount(value: number, asset: string): string {
+  if (!Number.isFinite(value) || value <= 0) return "";
+  const decimals = decimalsFor(asset);
+  const fixed = value.toFixed(decimals);
+  return fixed.replace(/\.?0+$/, "") || "0";
+}
+
+export function quoteFromRate(sendDisplay: string, rate: number): string | null {
+  const send = parseDisplayAmount(sendDisplay);
+  if (send === null || !Number.isFinite(rate) || rate <= 0) return null;
+  const quote = formatDisplayAmount(send * rate, "ZKAS");
+  return quote.length > 0 ? quote : null;
+}
+
+export function rateFromAmounts(sendDisplay: string, receiveDisplay: string): number | null {
+  const send = parseDisplayAmount(sendDisplay);
+  const receive = parseDisplayAmount(receiveDisplay);
+  if (send === null || receive === null) return null;
+  const rate = receive / send;
+  if (!Number.isFinite(rate) || rate <= 0) return null;
+  return rate;
+}
+
+export function formatRateChip(baseAsset: string, rate: number): string {
+  return `1 ${baseAsset} = ${formatDisplayAmount(rate, "ZKAS")} ZKAS`;
 }

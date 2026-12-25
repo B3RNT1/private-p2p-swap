@@ -1,4 +1,10 @@
-export type PairId = "kas-zkas" | "btc-zkas" | "xmr-zkas" | "zec-zkas" | "zmr-zkas";
+export type PairId =
+  | "kas-zkas"
+  | "btc-zkas"
+  | "xmr-zkas"
+  | "zec-zkas"
+  | "zmr-zkas"
+  | "usdt-zkas";
 
 export type SwapPath = "happy" | "abort";
 
