@@ -126,7 +126,7 @@ cargo run -p zovereign-cli -- demo p2p --pair btc-zkas --path abort
 
 ## Running the Tauri tester app
 
-The desktop/Android app is a tester shell around the same unaudited local/simnet engines. It does **not** add live mainnet or RPC execution. The status badge stays **Simnet / Prototype — Mainnet Refused**.
+The desktop/Android app is a tester shell around the same unaudited local/simnet engines. It does **not** add live mainnet or RPC execution. The home screen stays in **Test Mode (Simnet)** and mainnet is refused.
 
 The Tauri crate lives outside the default Cargo workspace so headless `cargo test --workspace` CI does not need WebKit/GTK.
 
@@ -148,13 +148,13 @@ npm install
 npm run tauri build
 ```
 
-Inside the app, testers can:
+Inside the app, everyday testers see three simple screens:
 
-- inspect all five pairs from the real `EngineRegistry`
-- run local simnet happy and abort/refund paths
-- run an in-process live 2-peer `iroh` demo (`happy` or `abort`)
-- start a maker listener, copy the `zovticket...`, or scan the locally generated QR code
-- connect as taker from another device on the same reachable LAN (relays stay disabled)
+- **Swap** — pick a coin, enter amounts, tap **Swap Now**
+- **P2P** — **Create Offer** (QR + Copy Code) or **Join Offer**
+- **More** — supported pairs, local practice vs two-device testing, cancel/refund, and the raw journal
+
+The same real engines still run under the hood: local simnet paths, in-process 2-peer `iroh` sessions, and a two-device offer/join flow on a shared reachable LAN (relays stay disabled).
 
 ### Android APK (local)
 
