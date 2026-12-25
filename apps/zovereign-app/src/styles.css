@@ -169,14 +169,45 @@ textarea {
   font-size: 0.84rem;
 }
 
+.price-bar,
 .rate-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 8px;
   color: var(--muted);
   font-size: 0.86rem;
+}
+
+.price-bar {
+  margin: 0 0 10px;
+}
+
+.rate-row {
+  margin-top: 8px;
+}
+
+.rate-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.refresh {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--accent);
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.usd-line {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
 }
 
 .rate-chip,

@@ -153,7 +153,7 @@ npm run tauri build
 
 Inside the app, everyday testers see three simple screens:
 
-- **Swap** — pick a coin, enter amounts, tap **Swap Now**. Each pair remembers a local **Saved rate** (not a live price feed).
+- **Swap** — pick a coin, enter amounts, tap **Swap Now**. Live USD prices are fetched from public feeds and cached locally; if a coin has no live quote, the pair stays on a **Manual / Cached** rate you can edit.
 - **P2P** — **Create Offer** (QR + Copy Code) or **Join Offer**
 - **More** — supported pairs, local practice vs two-device testing, cancel/refund, and the raw journal
 
@@ -168,17 +168,17 @@ cd apps/zovereign-app
 npm install
 npm run tauri android init
 node scripts/ensure-android-permissions.mjs
-npm run tauri android build -- --apk --debug
+npm run tauri android build -- --apk --target aarch64
 ```
 
-The debug APK is written under `apps/zovereign-app/src-tauri/gen/android/app/build/outputs/apk/`. Sideload it for testing only. It is not a Play Store build and it still refuses mainnet.
+The aarch64 APK is written under `apps/zovereign-app/src-tauri/gen/android/app/build/outputs/apk/`. Sideload it for testing only. It is not a Play Store build and it still refuses mainnet. CI signs that release APK with a debug key so it stays installable and small.
 
 ### Download CI builds
 
 GitHub Actions workflow [`.github/workflows/app-build.yml`](.github/workflows/app-build.yml) runs on pull requests, pushes to `main`, tags, and `workflow_dispatch`. After a run finishes, open the workflow summary and download:
 
 - `zovereign-swap-linux-desktop` — Linux `.deb` / AppImage
-- `zovereign-swap-android-debug-apk` — installable debug `.apk` for sideloading
+- `zovereign-swap-android-apk` — installable aarch64 `.apk` for sideloading
 
 The default Rust CI job stays headless and does not compile the Tauri crate.
 

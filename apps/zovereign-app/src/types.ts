@@ -61,6 +61,19 @@ export interface SessionEvent {
   detail: string | null;
 }
 
+export interface CoinPrice {
+  asset: string;
+  usd: number | null;
+  source: string | null;
+  live: boolean;
+}
+
+export interface LivePrices {
+  fetched_at_unix: number;
+  prices: CoinPrice[];
+  note: string;
+}
+
 export interface MakerStatus {
   active: boolean;
   ticket: string | null;

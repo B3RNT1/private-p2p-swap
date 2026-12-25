@@ -6,6 +6,7 @@
 
 mod commands;
 mod dto;
+mod prices;
 
 use commands::AppState;
 
@@ -22,6 +23,7 @@ pub fn run() {
             commands::maker_status,
             commands::connect_taker,
             commands::cancel_maker,
+            commands::fetch_live_prices,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Zovereign Swap");

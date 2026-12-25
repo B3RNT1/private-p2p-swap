@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   cancelMaker,
   connectTaker,
+  fetchLivePrices,
   getAppStatus,
   getMakerStatus,
   isTauriRuntime,
@@ -17,11 +18,22 @@ import {
   defaultSendAmount,
   formatAmount,
   formatRateChip,
+  parseDisplayAmount,
   quoteFromRate,
   rateFromAmounts,
   toBaseUnits,
 } from "./amounts";
-import { loadSavedRates, rateFor, saveRate } from "./rates";
+import {
+  clearOverride,
+  effectiveRate,
+  formatUpdatedAgo,
+  formatUsd,
+  loadOverrides,
+  loadPriceCache,
+  saveOverride,
+  savePriceCache,
+  type CachedCoinPrice,
+} from "./rates";
 import { QrTicket } from "./QrTicket";
 import type {
   AppStatus,
@@ -60,9 +72,16 @@ export default function App() {
   const [showTestNote, setShowTestNote] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
-  const [rates, setRates] = useState<Record<string, number>>(() => loadSavedRates());
+  const [overrides, setOverrides] = useState<Record<string, number>>(() => loadOverrides());
+  const [priceCache, setPriceCache] = useState(() => {
+    const cached = loadPriceCache();
+    return cached ? { ...cached, live: false } : null;
+  });
+  const [priceBusy, setPriceBusy] = useState(false);
+  const [priceError, setPriceError] = useState<string | null>(null);
   const [editingRate, setEditingRate] = useState(false);
   const [rateDraft, setRateDraft] = useState("");
+  const [now, setNow] = useState(() => Date.now());
 
   const selected = useMemo(
     () => pairs.find((item) => item.id === pair) ?? pairs[0],
@@ -72,7 +91,11 @@ export default function App() {
   const coins = pairs.length > 0 ? pairs.map((item) => item.base_asset) : [...FALLBACK_COINS];
   const lastReport = report ?? maker?.report ?? null;
   const waitingForPeer = Boolean(maker?.active && maker.ticket && !maker.report);
-  const currentRate = rateFor(pair, rates);
+  const prices = priceCache?.prices ?? {};
+  const rateInfo = effectiveRate(pair, sendAsset, overrides, prices);
+  const currentRate = rateInfo.rate;
+  const rateMode =
+    rateInfo.mode === "live" && priceCache && !priceCache.live ? "cached" : rateInfo.mode;
 
   useEffect(() => {
     void (async () => {
@@ -83,7 +106,14 @@ export default function App() {
         if (nextPairs[0]) {
           const first = nextPairs[0];
           setPair(first.id);
-          const quoted = quoteFromRate(defaultSendAmount(), rateFor(first.id, loadSavedRates()));
+          const cached = loadPriceCache();
+          const nextRate = effectiveRate(
+            first.id,
+            first.base_asset,
+            loadOverrides(),
+            cached?.prices ?? {},
+          );
+          const quoted = quoteFromRate(defaultSendAmount(), nextRate.rate);
           if (quoted) setReceiveAmount(quoted);
         }
       } catch (err) {
@@ -136,15 +166,74 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [maker?.active]);
 
-  function applyRate(nextPair: string, nextSend: string, nextRates = rates) {
-    const quoted = quoteFromRate(nextSend, rateFor(nextPair, nextRates));
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    void refreshPrices(false);
+    // Load cached prices immediately, then refresh from public feeds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (overrides[pair]) return;
+    applyRate(pair, sendAmount);
+    // Recompute You get when the selected pair or live prices change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pair, priceCache, sendAsset]);
+
+  async function refreshPrices(manual: boolean) {
+    setPriceBusy(true);
+    if (manual) setPriceError(null);
+    try {
+      const live = await fetchLivePrices();
+      const nextPrices: Record<string, CachedCoinPrice> = {};
+      for (const item of live.prices) {
+        if (item.live && typeof item.usd === "number" && item.usd > 0) {
+          nextPrices[item.asset] = { usd: item.usd, source: item.source ?? "public feed" };
+        }
+      }
+      const nextCache = {
+        fetchedAt: live.fetched_at_unix * 1000,
+        live: true,
+        prices: nextPrices,
+      };
+      savePriceCache(nextCache);
+      setPriceCache(nextCache);
+      setPriceError(null);
+      if (!overrides[pair]) {
+        const nextRate = effectiveRate(pair, sendAsset, overrides, nextPrices);
+        const quoted = quoteFromRate(sendAmount, nextRate.rate);
+        if (quoted) setReceiveAmount(quoted);
+      }
+    } catch (err) {
+      setPriceCache((current) => (current ? { ...current, live: false } : current));
+      setPriceError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPriceBusy(false);
+    }
+  }
+
+  function applyRate(
+    nextPair: string,
+    nextSend: string,
+    nextOverrides = overrides,
+    nextPrices = prices,
+  ) {
+    const asset = pairs.find((item) => item.id === nextPair)?.base_asset ?? sendAsset;
+    const quoted = quoteFromRate(
+      nextSend,
+      effectiveRate(nextPair, asset, nextOverrides, nextPrices).rate,
+    );
     if (quoted) setReceiveAmount(quoted);
   }
 
   function rememberRate(nextPair: string, send: string, receive: string) {
     const nextRate = rateFromAmounts(send, receive);
     if (nextRate === null) return;
-    setRates(saveRate(nextPair, nextRate));
+    setOverrides(saveOverride(nextPair, nextRate));
   }
 
   function selectCoin(asset: string) {
@@ -171,9 +260,16 @@ export default function App() {
       setEditingRate(false);
       return;
     }
-    const nextRates = saveRate(pair, nextRate);
-    setRates(nextRates);
-    applyRate(pair, sendAmount, nextRates);
+    const nextOverrides = saveOverride(pair, nextRate);
+    setOverrides(nextOverrides);
+    applyRate(pair, sendAmount, nextOverrides);
+    setEditingRate(false);
+  }
+
+  function useLiveRate() {
+    const nextOverrides = clearOverride(pair);
+    setOverrides(nextOverrides);
+    applyRate(pair, sendAmount, nextOverrides);
     setEditingRate(false);
   }
 
@@ -227,7 +323,6 @@ export default function App() {
         runMode === "local"
           ? await runLocalDemo(pair, path)
           : await runP2pDemo(pair, path, amounts.base, amounts.quote);
-      rememberRate(pair, sendAmount, receiveAmount);
       setReport(next);
       setProgress(resultTitle(next));
     });
@@ -244,7 +339,6 @@ export default function App() {
       setShowDetails(false);
       setResultSide("got-base");
       setProgress("Waiting for other person…");
-      rememberRate(pair, sendAmount, receiveAmount);
       setMaker(await startMakerListen(pair, path, amounts.base, amounts.quote));
     });
   }
@@ -304,6 +398,14 @@ export default function App() {
 
       {tab === "swap" && (
         <section className="stack">
+          <PriceBar
+            cacheLive={Boolean(priceCache?.live)}
+            fetchedAt={priceCache?.fetchedAt ?? null}
+            now={now}
+            busy={priceBusy}
+            error={priceError}
+            onRefresh={() => void refreshPrices(true)}
+          />
           <article className="swap-card">
             <AmountBox
               label="You send"
@@ -312,10 +414,13 @@ export default function App() {
               onSelect={selectCoin}
               amount={sendAmount}
               onAmount={onSendAmount}
+              usd={formatUsd(parseDisplayAmount(sendAmount) ?? 0, prices[sendAsset]?.usd)}
             />
             <RateChip
               baseAsset={sendAsset}
               rate={currentRate}
+              mode={rateMode}
+              canUseLive={rateMode === "manual" && Boolean(prices[sendAsset] && prices.ZKAS)}
               editing={editingRate}
               draft={rateDraft}
               onDraft={setRateDraft}
@@ -324,6 +429,7 @@ export default function App() {
                 setEditingRate(true);
               }}
               onCommit={commitRateDraft}
+              onUseLive={useLiveRate}
             />
             <div className="swap-arrow" aria-hidden="true">
               ↓
@@ -334,6 +440,7 @@ export default function App() {
               selected="ZKAS"
               amount={receiveAmount}
               onAmount={onReceiveAmount}
+              usd={formatUsd(parseDisplayAmount(receiveAmount) ?? 0, prices.ZKAS?.usd)}
             />
             <button
               className="primary"
@@ -379,6 +486,14 @@ export default function App() {
 
           {p2pMode === "create" && (
             <article className="swap-card">
+              <PriceBar
+                cacheLive={Boolean(priceCache?.live)}
+                fetchedAt={priceCache?.fetchedAt ?? null}
+                now={now}
+                busy={priceBusy}
+                error={priceError}
+                onRefresh={() => void refreshPrices(true)}
+              />
               <AmountBox
                 label="They send"
                 coins={coins}
@@ -386,10 +501,13 @@ export default function App() {
                 onSelect={selectCoin}
                 amount={sendAmount}
                 onAmount={onSendAmount}
+                usd={formatUsd(parseDisplayAmount(sendAmount) ?? 0, prices[sendAsset]?.usd)}
               />
               <RateChip
                 baseAsset={sendAsset}
                 rate={currentRate}
+                mode={rateMode}
+                canUseLive={rateMode === "manual" && Boolean(prices[sendAsset] && prices.ZKAS)}
                 editing={editingRate}
                 draft={rateDraft}
                 onDraft={setRateDraft}
@@ -398,6 +516,7 @@ export default function App() {
                   setEditingRate(true);
                 }}
                 onCommit={commitRateDraft}
+                onUseLive={useLiveRate}
               />
               <div className="swap-arrow" aria-hidden="true">
                 ↓
@@ -408,6 +527,7 @@ export default function App() {
                 selected="ZKAS"
                 amount={receiveAmount}
                 onAmount={onReceiveAmount}
+                usd={formatUsd(parseDisplayAmount(receiveAmount) ?? 0, prices.ZKAS?.usd)}
               />
               <p className="hint">Both phones need the same Wi-Fi.</p>
               <div className="row-actions">
@@ -601,44 +721,91 @@ export default function App() {
   );
 }
 
+function PriceBar({
+  cacheLive,
+  fetchedAt,
+  now,
+  busy,
+  error,
+  onRefresh,
+}: {
+  cacheLive: boolean;
+  fetchedAt: number | null;
+  now: number;
+  busy: boolean;
+  error: string | null;
+  onRefresh: () => void;
+}) {
+  const stamp = fetchedAt ? formatUpdatedAgo(fetchedAt, now) : null;
+  const label = busy
+    ? "Updating prices…"
+    : cacheLive && stamp
+      ? `Live · updated ${stamp}`
+      : stamp
+        ? `Cached · updated ${stamp}`
+        : "Manual / Cached";
+  return (
+    <div className="price-bar">
+      <span>{error && !fetchedAt ? "Manual / Cached" : label}</span>
+      <button className="refresh" type="button" onClick={onRefresh} disabled={busy}>
+        Refresh
+      </button>
+    </div>
+  );
+}
+
 function RateChip({
   baseAsset,
   rate,
+  mode,
+  canUseLive,
   editing,
   draft,
   onDraft,
   onEdit,
   onCommit,
+  onUseLive,
 }: {
   baseAsset: string;
   rate: number;
+  mode: "live" | "cached" | "manual";
+  canUseLive: boolean;
   editing: boolean;
   draft: string;
   onDraft: (value: string) => void;
   onEdit: () => void;
   onCommit: () => void;
+  onUseLive: () => void;
 }) {
+  const label = mode === "live" ? "Live" : mode === "cached" ? "Cached" : "Manual";
   return (
     <div className="rate-row">
-      <span>Saved rate</span>
-      {editing ? (
-        <input
-          className="rate-input"
-          inputMode="decimal"
-          value={draft}
-          onChange={(event) => onDraft(event.target.value)}
-          onBlur={onCommit}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") onCommit();
-          }}
-          aria-label={`Saved rate for ${baseAsset}`}
-          autoFocus
-        />
-      ) : (
-        <button className="rate-chip" type="button" onClick={onEdit}>
-          {formatRateChip(baseAsset, rate)}
-        </button>
-      )}
+      <span>{label} rate</span>
+      <div className="rate-actions">
+        {editing ? (
+          <input
+            className="rate-input"
+            inputMode="decimal"
+            value={draft}
+            onChange={(event) => onDraft(event.target.value)}
+            onBlur={onCommit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") onCommit();
+            }}
+            aria-label={`${label} rate for ${baseAsset}`}
+            autoFocus
+          />
+        ) : (
+          <button className="rate-chip" type="button" onClick={onEdit}>
+            {formatRateChip(baseAsset, rate)}
+          </button>
+        )}
+        {canUseLive && !editing && (
+          <button className="refresh" type="button" onClick={onUseLive}>
+            Use live
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -650,6 +817,7 @@ function AmountBox({
   onSelect,
   amount,
   onAmount,
+  usd,
 }: {
   label: string;
   coins: string[];
@@ -657,6 +825,7 @@ function AmountBox({
   onSelect?: (asset: string) => void;
   amount: string;
   onAmount: (value: string) => void;
+  usd?: string | null;
 }) {
   return (
     <div className="amount-box">
@@ -686,6 +855,7 @@ function AmountBox({
         onChange={(event) => onAmount(event.target.value)}
         aria-label={`${label} amount`}
       />
+      <p className="usd-line">{usd ?? "USD price unavailable"}</p>
     </div>
   );
 }

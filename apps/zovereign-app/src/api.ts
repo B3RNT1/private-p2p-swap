@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppStatus,
+  LivePrices,
   MakerStatus,
   PairInfo,
   SessionEvent,
@@ -119,6 +120,76 @@ export async function getAppStatus(): Promise<AppStatus> {
 export async function listPairs(): Promise<PairInfo[]> {
   if (!isTauriRuntime()) return PREVIEW_PAIRS;
   return invoke<PairInfo[]>("list_pairs");
+}
+
+export async function fetchLivePrices(): Promise<LivePrices> {
+  if (isTauriRuntime()) {
+    return invoke<LivePrices>("fetch_live_prices");
+  }
+  return fetchPreviewPrices();
+}
+
+async function fetchPreviewPrices(): Promise<LivePrices> {
+  const prices: LivePrices["prices"] = [];
+  const found = new Map<string, { usd: number; source: string }>();
+  try {
+    const gecko = (await fetchJson(
+      "https://api.coingecko.com/api/v3/simple/price?ids=kaspa,bitcoin,monero,zcash,tether,zkas&vs_currencies=usd",
+    )) as Record<string, { usd?: number }>;
+    const mapping: Array<[string, string]> = [
+      ["kaspa", "KAS"],
+      ["bitcoin", "BTC"],
+      ["monero", "XMR"],
+      ["zcash", "ZEC"],
+      ["tether", "USDT"],
+      ["zkas", "ZKAS"],
+    ];
+    for (const [id, asset] of mapping) {
+      const usd = gecko[id]?.usd;
+      if (typeof usd === "number" && usd > 0) found.set(asset, { usd, source: "CoinGecko" });
+    }
+  } catch {
+    // Preview can still use other public feeds or cached prices.
+  }
+  if (!found.has("ZMR")) {
+    try {
+      const rows = (await fetchJson("https://noirtrade.com/api/v1/tickers")) as Array<{
+        ticker_id?: string;
+        last_price?: string;
+      }>;
+      const zmr = rows.find((row) => row.ticker_id === "ZMR_USDT");
+      const last = Number(zmr?.last_price);
+      if (Number.isFinite(last) && last > 0) {
+        const usdt = found.get("USDT")?.usd ?? 1;
+        found.set("ZMR", { usd: last * usdt, source: "NoirTrade ZMR/USDT" });
+      }
+    } catch {
+      // ZMR stays manual if the public ticker is unavailable.
+    }
+  }
+  for (const asset of ["KAS", "BTC", "XMR", "ZEC", "ZMR", "USDT", "ZKAS"]) {
+    const hit = found.get(asset);
+    prices.push({
+      asset,
+      usd: hit?.usd ?? null,
+      source: hit?.source ?? null,
+      live: Boolean(hit),
+    });
+  }
+  if (!prices.some((price) => price.live)) {
+    throw new Error("No public price feed returned a live USD quote.");
+  }
+  return {
+    fetched_at_unix: Math.floor(Date.now() / 1000),
+    prices,
+    note: "Live USD quotes come from public no-key feeds. Unlisted or offline coins stay manual/cached.",
+  };
+}
+
+async function fetchJson(url: string): Promise<unknown> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+  return response.json();
 }
 
 export async function runLocalDemo(pair: string, path: SwapPath): Promise<SwapReport> {
