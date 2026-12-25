@@ -13,6 +13,7 @@
     "allow-start-maker-listen",
     "allow-maker-status",
     "allow-connect-taker",
-    "allow-cancel-maker"
+    "allow-cancel-maker",
+    "allow-fetch-live-prices"
   ]
 }

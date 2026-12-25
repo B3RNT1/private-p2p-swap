@@ -1,4 +1,4 @@
-//! Generic local/simnet [`SwapEngine`] for BTC, XMR, ZEC, and ZMR versus ZKAS.
+//! Generic local/simnet [`SwapEngine`] for BTC, XMR, ZEC, ZMR, and USDT versus ZKAS.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

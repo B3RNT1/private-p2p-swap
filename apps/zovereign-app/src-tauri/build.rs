@@ -9,6 +9,7 @@ fn main() {
             "maker_status",
             "connect_taker",
             "cancel_maker",
+            "fetch_live_prices",
         ]),
     ))
     .expect("failed to run tauri-build");

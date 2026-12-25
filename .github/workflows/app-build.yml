@@ -113,7 +113,7 @@ jobs:
             apps/zovereign-app/src-tauri/target/release/bundle/appimage/*.AppImage
 
   android:
-    name: Android debug APK
+    name: Android aarch64 APK
     runs-on: ubuntu-latest
     needs: frontend
     defaults:
@@ -153,7 +153,7 @@ jobs:
       - name: Install stable Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
@@ -169,12 +169,52 @@ jobs:
       - name: Ensure Android network permissions
         run: node scripts/ensure-android-permissions.mjs
 
-      - name: Build debug APK
-        run: npm run tauri -- android build --apk --debug --ci
+      - name: Build aarch64 release APK
+        run: npm run tauri -- android build --apk --target aarch64 --ci
+
+      - name: Sign and verify installable APK
+        run: |
+          set -euo pipefail
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)
+          if [ -z "$apk" ]; then
+            echo "no APK produced"
+            exit 1
+          fi
+          echo "unsigned/release APK: $apk"
+          ls -lh "$apk"
+          keystore="$RUNNER_TEMP/zovereign-debug.keystore"
+          keytool -genkeypair -noprompt \
+            -keystore "$keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          signed="$RUNNER_TEMP/zovereign-swap-aarch64.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/zipalign" -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign \
+            --ks "$keystore" \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out "$signed" \
+            "$RUNNER_TEMP/aligned.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$signed"
+          bytes=$(wc -c < "$signed")
+          echo "signed APK size: $bytes bytes"
+          ls -lh "$signed"
+          if [ "$bytes" -gt 80000000 ]; then
+            echo "APK is larger than 80 MB"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/apk-check"
+          unzip -l "$signed" | head
+          cp "$signed" src-tauri/gen/android/app/build/outputs/apk/zovereign-swap-aarch64.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: zovereign-swap-android-debug-apk
+          name: zovereign-swap-android-apk
           if-no-files-found: error
-          path: apps/zovereign-app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: apps/zovereign-app/src-tauri/gen/android/app/build/outputs/apk/zovereign-swap-aarch64.apk

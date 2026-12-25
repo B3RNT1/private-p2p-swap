@@ -52,15 +52,17 @@ impl Network {
         match normalized.as_str() {
             "local_sim" | "localsim" | "local" => Ok(Self::LocalSim),
             "testnet" | "kaspatest" | "zkastest" | "bitcoin_testnet" | "zcash_testnet"
-            | "zec_testnet" | "zmr_testnet" | "xmr_testnet" => Ok(Self::Testnet),
-            "simnet" | "kaspasim" | "zkassim" => Ok(Self::Simnet),
+            | "zec_testnet" | "zmr_testnet" | "xmr_testnet" | "sepolia" | "usdt_testnet"
+            | "erc20test" => Ok(Self::Testnet),
+            "simnet" | "kaspasim" | "zkassim" | "usdtsim" | "usdt_sim" => Ok(Self::Simnet),
             "regtest" | "bitcoin_regtest" | "btc_regtest" | "zcash_regtest" => Ok(Self::Regtest),
             "signet" | "bitcoin_signet" | "btc_signet" => Ok(Self::Signet),
             "stagenet" | "xmr_stagenet" | "monero_stagenet" => Ok(Self::Stagenet),
             "mainnet" | "main" | "kaspa" | "zkas" | "kaspa_mainnet" | "zkas_mainnet"
             | "bitcoin" | "btc" | "btc_mainnet" | "bitcoin_mainnet" | "monero" | "xmr"
             | "xmr_mainnet" | "zcash" | "zec" | "zec_mainnet" | "zmr" | "zecnero"
-            | "zmr_mainnet" => Err(SwapError::MainnetRefused(format!(
+            | "zmr_mainnet" | "ethereum" | "eth" | "eth_mainnet" | "usdt" | "usdt_mainnet"
+            | "tron" | "trx" | "tron_mainnet" | "omni" => Err(SwapError::MainnetRefused(format!(
                 "network '{name}' is a mainnet identifier"
             ))),
             other => Err(SwapError::UnknownNetwork(other.to_string())),
@@ -96,7 +98,18 @@ pub fn reject_mainnet_address(address: &str) -> Result<()> {
         let hrp = hrp.to_ascii_lowercase();
         if matches!(
             hrp.as_str(),
-            "kaspa" | "zkas" | "btc" | "bitcoin" | "xmr" | "zec" | "zmr"
+            "kaspa"
+                | "zkas"
+                | "btc"
+                | "bitcoin"
+                | "xmr"
+                | "zec"
+                | "zmr"
+                | "usdt"
+                | "eth"
+                | "ethereum"
+                | "tron"
+                | "trx"
         ) {
             return Err(SwapError::MainnetRefused(format!(
                 "address prefix '{hrp}:' is mainnet-only"
@@ -138,6 +151,17 @@ pub fn reject_mainnet_address(address: &str) -> Result<()> {
             "Zecnero mainnet prefix 'nu1', 'ns', 'N1', or 'N3' is refused".into(),
         ));
     }
+    if is_eth_hex_address(trimmed) {
+        return Err(SwapError::MainnetRefused(
+            "bare Ethereum 0x addresses are refused; use a sepolia:/erc20test:/usdtsim: test prefix"
+                .into(),
+        ));
+    }
+    if is_tron_mainnet(trimmed) {
+        return Err(SwapError::MainnetRefused(
+            "Tron mainnet USDT prefix 'T' is refused".into(),
+        ));
+    }
     Ok(())
 }
 
@@ -169,6 +193,7 @@ pub fn validate_pair_address(
             SwapPair::XmrZkas => validate_xmr_address(network, address),
             SwapPair::ZecZkas => validate_zec_address(network, address),
             SwapPair::ZmrZkas => validate_zmr_address(network, address),
+            SwapPair::UsdtZkas => validate_usdt_address(network, address),
         },
     }
 }
@@ -231,6 +256,14 @@ pub fn demo_address(
                 }
                 Network::Testnet | Network::Signet | Network::Stagenet => {
                     format!("nutest1{payload_hex}")
+                }
+            },
+            SwapPair::UsdtZkas => match network {
+                Network::LocalSim | Network::Simnet | Network::Regtest => {
+                    format_address("usdtsim", payload_hex)
+                }
+                Network::Testnet | Network::Signet | Network::Stagenet => {
+                    format_address("sepolia", payload_hex)
                 }
             },
         },
@@ -380,6 +413,49 @@ fn validate_zmr_address(network: Network, address: &str) -> Result<()> {
     Ok(())
 }
 
+fn validate_usdt_address(network: Network, address: &str) -> Result<()> {
+    let trimmed = address.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let allowed = lower.starts_with("usdtsim:")
+        || lower.starts_with("sepolia:")
+        || lower.starts_with("erc20test:")
+        || lower.starts_with("usdttest:");
+    if !allowed {
+        return Err(SwapError::InvalidAddress {
+            network: network.to_string(),
+            reason: format!(
+                "USDT address '{trimmed}' is not a test/simnet prefix (usdtsim:/sepolia:/erc20test:)"
+            ),
+        });
+    }
+    let Some((_, payload)) = trimmed.split_once(':') else {
+        return Err(SwapError::InvalidAddress {
+            network: network.to_string(),
+            reason: "USDT address is missing a network prefix".into(),
+        });
+    };
+    if payload.is_empty() {
+        return Err(SwapError::InvalidAddress {
+            network: network.to_string(),
+            reason: "USDT address payload is empty".into(),
+        });
+    }
+    Ok(())
+}
+
+fn is_eth_hex_address(address: &str) -> bool {
+    let lower = address.to_ascii_lowercase();
+    lower.starts_with("0x")
+        && lower.len() == 42
+        && lower.as_bytes()[2..].iter().all(|b| b.is_ascii_hexdigit())
+}
+
+fn is_tron_mainnet(address: &str) -> bool {
+    address.starts_with('T')
+        && address.len() == 34
+        && address.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
 fn is_legacy_btc_mainnet(address: &str) -> bool {
     let len = address.len();
     (address.starts_with('1') || address.starts_with('3')) && (26..=35).contains(&len)
@@ -408,6 +484,7 @@ mod tests {
     fn parse_refuses_mainnet_aliases() {
         for name in [
             "mainnet", "MAINNET", "kaspa", "zkas", "main", "bitcoin", "xmr", "zec", "zmr",
+            "ethereum", "usdt", "tron",
         ] {
             let err = Network::parse(name).unwrap_err();
             assert!(
@@ -475,6 +552,27 @@ mod tests {
             AddressSide::Base,
         )
         .unwrap();
+        validate_pair_address(
+            SwapPair::UsdtZkas,
+            Network::LocalSim,
+            "usdtsim:abcd1234",
+            AddressSide::Base,
+        )
+        .unwrap();
+        validate_pair_address(
+            SwapPair::UsdtZkas,
+            Network::Testnet,
+            "sepolia:abcd1234",
+            AddressSide::Base,
+        )
+        .unwrap();
+        validate_pair_address(
+            SwapPair::UsdtZkas,
+            Network::Testnet,
+            "erc20test:abcd1234",
+            AddressSide::Base,
+        )
+        .unwrap();
     }
 
     #[test]
@@ -508,6 +606,33 @@ mod tests {
             SwapPair::ZmrZkas,
             Network::Testnet,
             "nu1mainnetorchardaddress",
+            AddressSide::Base,
+        )
+        .is_err());
+        assert!(matches!(
+            validate_pair_address(
+                SwapPair::UsdtZkas,
+                Network::Testnet,
+                "0xdac17f958d2ee523a2206206994597c13d831ec7",
+                AddressSide::Base,
+            )
+            .unwrap_err(),
+            SwapError::MainnetRefused(_)
+        ));
+        assert!(matches!(
+            validate_pair_address(
+                SwapPair::UsdtZkas,
+                Network::Testnet,
+                "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+                AddressSide::Base,
+            )
+            .unwrap_err(),
+            SwapError::MainnetRefused(_)
+        ));
+        assert!(validate_pair_address(
+            SwapPair::UsdtZkas,
+            Network::Testnet,
+            "usdt:mainnetpayload",
             AddressSide::Base,
         )
         .is_err());

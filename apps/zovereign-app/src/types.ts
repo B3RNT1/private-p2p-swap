@@ -1,4 +1,10 @@
-export type PairId = "kas-zkas" | "btc-zkas" | "xmr-zkas" | "zec-zkas" | "zmr-zkas";
+export type PairId =
+  | "kas-zkas"
+  | "btc-zkas"
+  | "xmr-zkas"
+  | "zec-zkas"
+  | "zmr-zkas"
+  | "usdt-zkas";
 
 export type SwapPath = "happy" | "abort";
 
@@ -53,6 +59,19 @@ export interface SessionEvent {
   role: string | null;
   step: string | null;
   detail: string | null;
+}
+
+export interface CoinPrice {
+  asset: string;
+  usd: number | null;
+  source: string | null;
+  live: boolean;
+}
+
+export interface LivePrices {
+  fetched_at_unix: number;
+  prices: CoinPrice[];
+  note: string;
 }
 
 export interface MakerStatus {

@@ -14,6 +14,7 @@ pub enum SwapPair {
     XmrZkas,
     ZecZkas,
     ZmrZkas,
+    UsdtZkas,
 }
 
 /// Honest execution status for an adapter. None of these are mainnet-ready.
@@ -47,12 +48,13 @@ pub struct PairInfo {
 }
 
 impl SwapPair {
-    pub const ALL: [SwapPair; 5] = [
+    pub const ALL: [SwapPair; 6] = [
         Self::KasZkas,
         Self::BtcZkas,
         Self::XmrZkas,
         Self::ZecZkas,
         Self::ZmrZkas,
+        Self::UsdtZkas,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -62,6 +64,7 @@ impl SwapPair {
             Self::XmrZkas => "xmr-zkas",
             Self::ZecZkas => "zec-zkas",
             Self::ZmrZkas => "zmr-zkas",
+            Self::UsdtZkas => "usdt-zkas",
         }
     }
 
@@ -73,8 +76,9 @@ impl SwapPair {
             "xmr-zkas" | "xmrzkas" | "xmr/zkas" => Ok(Self::XmrZkas),
             "zec-zkas" | "zeczkas" | "zec/zkas" => Ok(Self::ZecZkas),
             "zmr-zkas" | "zmrzkas" | "zmr/zkas" => Ok(Self::ZmrZkas),
+            "usdt-zkas" | "usdtzkas" | "usdt/zkas" => Ok(Self::UsdtZkas),
             other => Err(SwapError::Other(format!(
-                "unsupported swap pair '{other}'; expected kas-zkas, btc-zkas, xmr-zkas, zec-zkas, or zmr-zkas"
+                "unsupported swap pair '{other}'; expected kas-zkas, btc-zkas, xmr-zkas, zec-zkas, zmr-zkas, or usdt-zkas"
             ))),
         }
     }
@@ -86,6 +90,7 @@ impl SwapPair {
             Self::XmrZkas => "XMR",
             Self::ZecZkas => "ZEC",
             Self::ZmrZkas => "ZMR",
+            Self::UsdtZkas => "USDT",
         }
     }
 
@@ -145,6 +150,16 @@ impl SwapPair {
                 status: AdapterStatus::LocalSimnetProtocol,
                 live_boundary: "zecnerod RPC and live RedPallas adaptor research are not wired; this is not a trustless mainnet construction",
             },
+            Self::UsdtZkas => PairInfo {
+                pair: self,
+                id: self.as_str(),
+                base_asset: "USDT",
+                quote_asset: "ZKAS",
+                construction: "adaptor-compatible ERC-20 HTLC simulation + Pallas 2-of-2 ZKAS note",
+                network_guardrails: "accept usdtsim:/sepolia:/erc20test:/usdttest:; reject usdt:/eth:/ethereum: and mainnet Ethereum/Tron/Omni USDT prefixes",
+                status: AdapterStatus::LocalSimnetProtocol,
+                live_boundary: "live Ethereum/Sepolia RPC and ERC-20 HTLC contract deployment are not wired in this prototype",
+            },
         }
     }
 }
@@ -178,6 +193,7 @@ mod tests {
             assert_eq!(SwapPair::parse(pair.as_str()).unwrap(), pair);
         }
         assert_eq!(SwapPair::parse("BTC_ZKAS").unwrap(), SwapPair::BtcZkas);
+        assert_eq!(SwapPair::parse("USDT/ZKAS").unwrap(), SwapPair::UsdtZkas);
     }
 
     #[test]

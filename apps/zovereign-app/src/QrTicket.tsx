@@ -33,12 +33,12 @@ export function QrTicket({ value }: { value: string }) {
     return <p className="error">{error}</p>;
   }
   if (!svg) {
-    return <p className="muted">Rendering local QR…</p>;
+    return <p className="muted">Preparing QR code…</p>;
   }
   return (
     <div
       className="qr-wrap"
-      aria-label="Maker ticket QR code"
+      aria-label="Offer QR code"
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );

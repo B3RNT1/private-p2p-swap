@@ -1,8 +1,8 @@
 //! Multi-coin `SwapEngine` registry and local/simnet adapters.
 //!
 //! `kas-zkas` reuses the dedicated adaptor-signature engine. `btc-zkas`,
-//! `xmr-zkas`, `zec-zkas`, and `zmr-zkas` are honest local/simnet protocol
-//! simulations with documented live RPC boundaries. Mainnet is refused.
+//! `xmr-zkas`, `zec-zkas`, `zmr-zkas`, and `usdt-zkas` are honest local/simnet
+//! protocol simulations with documented live RPC boundaries. Mainnet is refused.
 
 pub mod adaptor_ed25519;
 pub mod demo;

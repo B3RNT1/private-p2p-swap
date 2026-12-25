@@ -14,6 +14,7 @@ use crate::dto::{
     report_to_dto, work_root, AppStatusDto, MakerStatusDto, PairInfoDto, SessionEventDto,
     SwapReportDto,
 };
+use crate::prices::LivePricesDto;
 
 #[derive(Default)]
 pub struct AppState {
@@ -35,6 +36,11 @@ struct MakerRuntime {
 #[tauri::command]
 pub fn app_status() -> AppStatusDto {
     AppStatusDto::current()
+}
+
+#[tauri::command]
+pub async fn fetch_live_prices() -> Result<LivePricesDto, String> {
+    crate::prices::fetch_live_prices().await
 }
 
 #[tauri::command]
